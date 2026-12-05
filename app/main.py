@@ -1,4 +1,4 @@
-import uuid,hashlib,secrets
+import uuid,hashlib,secrets\nfrom fastapi.responses import FileResponse
 from pathlib import Path
 from datetime import datetime,timezone
 from fastapi import FastAPI,Depends,HTTPException,Header,UploadFile,File
@@ -16,7 +16,7 @@ def owner(token):
  if not token or not secrets.compare_digest(token,settings.ais_owner_token): raise HTTPException(401,'Owner authorization required')
 class Metadata(BaseModel): title:str=Field(min_length=1,max_length=100); description:str=Field(default='',max_length=5000); tags:list[str]=Field(default_factory=list,max_length=30)
 class Schedule(BaseModel): scheduled_at:datetime|None=None
-@app.get('/health')
+@app.get('/',include_in_schema=False)\ndef dashboard(): return FileResponse('app/dashboard.html')\n@app.get('/health')
 def health(): return {'status':'ok','service':'AIS AUTO'}
 @app.get('/api/status')
 def status(): return {'service':'AIS AUTO','platforms':['youtube'],'publish_mode':settings.publish_mode,'auto_publish_enabled':settings.auto_publish_enabled,'youtube_privacy_status':settings.youtube_privacy_status,'live_upload_enabled':settings.publish_mode=='live' and settings.auto_publish_enabled}
