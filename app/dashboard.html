@@ -18,6 +18,40 @@ button,input,textarea{font:inherit}.ambient{position:fixed;inset:-20%;pointer-ev
 @media(max-width:600px){.top{align-items:flex-start;flex-direction:column}.top-actions{justify-content:flex-start}.top h1{font-size:33px}.span3,.span4,.span5,.span7,.span8,.span12{grid-column:span 12}.card{padding:18px;border-radius:18px}.metric{font-size:30px}.table{display:block;overflow-x:auto;white-space:nowrap}.main{padding-top:18px}}
 @media(hover:hover) and (pointer:fine){.cursor-glow{opacity:.7}.nav button,.btn{cursor:none}.nav{position:relative;transform:translateZ(28px)}}@media(max-width:950px){.nav{display:flex;gap:7px;padding:7px;border-radius:18px;box-shadow:0 14px 30px -18px rgba(0,0,0,.55)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}.orb{display:none}}
+
+/* Compact dashboard density: smaller controls and surfaces, readable type */
+:root{--ui-gap:12px}
+body{font-size:12.5px}
+.shell{grid-template-columns:205px minmax(0,1fr)}
+.sidebar{padding:22px 14px}
+.brand{font-size:36px;letter-spacing:4px}
+.brand-sub{font-size:9px;margin:6px 0 30px}
+.nav{gap:6px;padding:7px;border-radius:18px}
+.nav button{padding:10px 11px;border-radius:11px;font-size:12px}
+.main{max-width:1450px;padding:25px clamp(14px,3vw,40px) 44px}
+.top{gap:14px;margin-bottom:22px}
+.top h1{font-size:32px}
+.eyebrow{font-size:9px;letter-spacing:2px}
+.muted{font-size:11px}
+.grid{gap:12px}
+.card{--card-radius:19px;--card-pad:16px;padding:var(--card-pad);border-radius:var(--card-radius)}
+.card h2{font-size:20px;margin-bottom:7px}
+.card h3{font-size:9px;letter-spacing:1.5px}
+.metric{font-size:29px;margin:10px 0 4px}
+.btn{padding:9px 12px;border-radius:10px;font-size:12px}
+input,textarea{padding:9px 10px;border-radius:9px;margin:5px 0 10px;font-size:12px}
+label{font-size:10px;margin-top:8px}
+.table th,.table td{padding:10px 7px;font-size:11px}
+.note{font-size:10px}
+.notice{padding:10px;border-radius:10px;margin-top:11px;font-size:11px}
+.status,.tag{padding:7px 10px;font-size:9px}
+.theme-select{padding:7px 10px;font-size:11px}
+.pill{font-size:8px;padding:6px 8px}
+.divider{margin:14px 0}
+.setting-line{padding:9px 0}
+.empty{padding:21px;margin-top:11px}
+@media(max-width:950px){.sidebar{padding:15px 13px}.brand{font-size:31px}.brand-sub{margin:4px 0 12px}.nav button{padding:9px 10px}.main{padding:18px 13px 36px}.grid{gap:11px}}
+@media(max-width:600px){.top h1{font-size:29px}.card{padding:14px;border-radius:16px}.metric{font-size:26px}.main{padding:15px 11px 32px}.top{margin-bottom:17px}.nav{gap:5px}.nav button{font-size:11px;padding:8px 9px}}
 </style></head>
 <body><div class="ambient" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><div class="orb three"></div></div><div class="cursor-glow" aria-hidden="true"></div><div class="shell">
 <aside class="sidebar"><div class="brand">AIT</div><div class="brand-sub">AAYAM INTELLIGENCE<br>TECHNOLOGIES</div>
