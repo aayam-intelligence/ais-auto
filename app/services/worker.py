@@ -1,7 +1,8 @@
-"""AIS AUTO publishing worker. No Drive cleanup and no implicit live publishing."""
+"""AIS AUTO dry-run worker with persisted, truthful execution telemetry."""
 from __future__ import annotations
 from datetime import datetime, timezone
 from pathlib import Path
+from time import perf_counter
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from app.models import Content, PublishJob
@@ -18,8 +19,73 @@ def _due(job: PublishJob, now: datetime) -> bool:
         scheduled = scheduled.replace(tzinfo=timezone.utc)
     return scheduled <= now
 
+def _snapshot(job, started, stages, logs, status="processing", progress=0, current_step="Queued"):
+    elapsed = round(perf_counter() - started, 2)
+    remaining = round(elapsed * (100 - progress) / progress, 2) if progress > 0 and progress < 100 else (0 if progress >= 100 else None)
+    job.result_json = {
+        "mode": settings.publish_mode, "status": status, "progress_percent": progress,
+        "current_step": current_step, "stages": stages, "logs": logs,
+        "started_at": job.result_json.get("started_at") or _now().isoformat(),
+        "elapsed_seconds": elapsed, "estimated_remaining_seconds": remaining,
+    }
+
+def _stage(name, label, state, progress, message, at=None):
+    return {"key": name, "label": label, "status": state, "progress_percent": progress,
+            "message": message, "updated_at": (at or _now()).isoformat()}
+
+def _execute_job(db: Session, job: PublishJob, content: Content | None, started: float):
+    logs = []
+    stages = [
+        _stage("claim", "Queue claim", "completed", 15, "Job claimed by worker"),
+        _stage("approval", "Metadata approval", "pending", 15, "Waiting for approval validation"),
+        _stage("source", "Source file validation", "pending", 15, "Waiting for file validation"),
+        _stage("dry_run", "Dry-run publishing check", "pending", 15, "No external upload will be performed"),
+    ]
+    def save(progress, step, status="processing"):
+        _snapshot(job, started, stages, logs, status, progress, step)
+        db.commit()
+    logs.append({"time": _now().isoformat(), "level": "info", "message": "Worker claimed publishing job"})
+    save(15, "Queue claim complete")
+    if not content or not content.metadata_approved:
+        stages[1] = _stage("approval", "Metadata approval", "failed", 15, "Approved content is required")
+        job.status = "blocked"
+        logs.append({"time": _now().isoformat(), "level": "error", "message": "Blocked: approved metadata is missing"})
+        _snapshot(job, started, stages, logs, "failed", 15, "Metadata approval failed")
+        db.commit()
+        return
+    stages[1] = _stage("approval", "Metadata approval", "completed", 40, "Owner approval verified")
+    logs.append({"time": _now().isoformat(), "level": "success", "message": "Owner metadata approval verified"})
+    save(40, "Metadata approval verified")
+    if not _due(job, _now()):
+        job.status = "queued"
+        stages[2] = _stage("source", "Source file validation", "pending", 40, "Scheduled time has not arrived")
+        _snapshot(job, started, stages, logs, "queued", 40, "Waiting for scheduled time")
+        db.commit()
+        return
+    if not Path(content.media_path).is_file():
+        stages[2] = _stage("source", "Source file validation", "failed", 40, "Source media file is missing")
+        job.status = "failed"
+        logs.append({"time": _now().isoformat(), "level": "error", "message": "Source media file is missing"})
+        _snapshot(job, started, stages, logs, "failed", 40, "Source validation failed")
+        db.commit()
+        return
+    stages[2] = _stage("source", "Source file validation", "completed", 70, "Source file exists and is readable")
+    logs.append({"time": _now().isoformat(), "level": "success", "message": "Source file validation passed"})
+    save(70, "Source file validation complete")
+    if settings.publish_mode == "dry_run":
+        stages[3] = _stage("dry_run", "Dry-run publishing check", "completed", 100, "Metadata and source validated; upload not performed")
+        job.status = "dry_run"
+        logs.append({"time": _now().isoformat(), "level": "success", "message": "Dry-run completed. No YouTube upload was attempted."})
+        _snapshot(job, started, stages, logs, "completed", 100, "Dry-run validation completed")
+    else:
+        stages[3] = _stage("dry_run", "Dry-run publishing check", "failed", 70, "Live publishing is locked in this release")
+        job.status = "blocked"
+        logs.append({"time": _now().isoformat(), "level": "warning", "message": "Live publishing remains locked"})
+        _snapshot(job, started, stages, logs, "failed", 70, "Live publishing is locked")
+    db.commit()
+
 def process_due_jobs(db: Session, credentials_provider=None, limit: int = 5) -> dict:
-    """Claim due jobs atomically. Dry-run validates only; live requires supplied OAuth credentials."""
+    """Claim due jobs atomically. This worker is restricted to safe dry-run validation."""
     now = _now()
     ids = list(db.scalars(
         select(PublishJob.id).where(PublishJob.status == "queued")
@@ -35,33 +101,14 @@ def process_due_jobs(db: Session, credentials_provider=None, limit: int = 5) -> 
         if claimed.rowcount != 1:
             continue
         job = db.get(PublishJob, jid)
-        content = db.get(Content, job.content_id) if job else None
         if not job:
             continue
-        if not content or not content.metadata_approved:
-            job.status = "blocked"
-            job.result_json = {"reason": "approved_content_missing"}
-        elif not _due(job, now):
-            job.status = "queued"
-            db.commit()
-            continue
-        elif not Path(content.media_path).is_file():
-            job.status = "failed"
-            job.result_json = {"reason": "media_file_missing"}
-        elif settings.publish_mode == "dry_run":
-            job.status = "dry_run"
-            job.result_json = {
-                "mode": "dry_run", "upload_performed": False,
-                "validated_at": now.isoformat(), "file_size": content.file_size,
-                "title_present": bool(content.title.strip()),
-                "metadata_approved": content.metadata_approved,
-            }
-        else:
-            # Live publishing intentionally remains unavailable until the final YouTube phase.
-            job.status = "blocked"
-            job.result_json = {"reason": "live_publishing_deferred_to_final_youtube_phase"}
-        db.commit()
-        processed.append({"job_id": jid, "status": job.status})
+        started = perf_counter()
+        content = db.get(Content, job.content_id)
+        _execute_job(db, job, content, started)
+        processed.append({"job_id": jid, "status": job.status,
+                          "progress_percent": (job.result_json or {}).get("progress_percent", 0),
+                          "elapsed_seconds": (job.result_json or {}).get("elapsed_seconds", 0)})
     return {"processed": processed, "count": len(processed), "mode": settings.publish_mode}
 
 def run_dry_run(db: Session, job_id: str) -> dict:
@@ -77,8 +124,9 @@ def run_dry_run(db: Session, job_id: str) -> dict:
         raise RuntimeError("Approved metadata required")
     if not Path(content.media_path).is_file():
         raise RuntimeError("Media file is missing")
-    job.status = "dry_run"
-    job.result_json = {"mode": "dry_run", "upload_performed": False,
-                       "validated_at": _now().isoformat(), "file_size": content.file_size}
+    job.status = "processing"
     db.commit()
-    return {"job_id": job_id, "status": job.status, "upload_performed": False}
+    started = perf_counter()
+    _execute_job(db, job, content, started)
+    return {"job_id": job_id, "status": job.status, "upload_performed": False,
+            "result": job.result_json}
