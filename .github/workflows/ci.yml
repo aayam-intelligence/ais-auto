@@ -15,4 +15,4 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt pytest
-      - run: pytest -q
+      - run: STORAGE_DIR=/tmp/ais-auto-media DATABASE_URL=sqlite:////tmp/ais-auto-test.db YOUTUBE_OAUTH_TOKEN_FILE=/tmp/ais-auto-secrets/token.enc pytest -q
