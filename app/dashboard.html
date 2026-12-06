@@ -234,6 +234,122 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 @media(max-width:760px){#autopilot .auto-hero-top{grid-template-columns:minmax(0,1fr) 120px;gap:8px}#autopilot .auto-safety-pill{grid-column:1/-1;grid-row:2;justify-self:start}#autopilot .auto-hero-art{width:120px}#autopilot .auto-orbit-core span{font-size:20px}#autopilot .auto-hero-flow{grid-template-columns:1fr 14px 1fr;row-gap:12px}#autopilot .auto-hero-flow>i:nth-of-type(2){display:none}#autopilot .auto-hero-flow>div:nth-of-type(3){grid-column:1}#autopilot .auto-hero-flow>div:nth-of-type(4){grid-column:3}#autopilot .auto-hero-flow>i:nth-of-type(3){grid-column:2;grid-row:2;transform:rotate(90deg)}}
 @media(max-width:480px){#autopilot .auto-hero-premium{padding:15px}#autopilot .auto-hero-top{grid-template-columns:minmax(0,1fr) 92px}#autopilot .auto-hero-art{width:92px}#autopilot .auto-hero-copy h2{font-size:29px}#autopilot .auto-hero-copy .note{font-size:10px}#autopilot .auto-hero-tag{font-size:7px;padding:7px 8px}#autopilot .auto-hero-flow{padding:10px;gap:8px}#autopilot .auto-hero-flow b{font-size:10px}#autopilot .auto-hero-flow small{font-size:8px}#autopilot .auto-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){#autopilot .auto-orbit,#autopilot .auto-orbit-node{animation:none!important;transition:none!important}}
+
+/* AIS AUTO Autopilot: six complete, distinct workspaces */
+.auto-workspace-v2{gap:15px}
+.auto-hero-v2{padding:clamp(18px,3vw,30px);background:linear-gradient(128deg,rgba(255,255,255,.94),rgba(232,243,252,.78) 58%,rgba(247,239,220,.42))}
+.auto-hero-v2 .auto-hero-top{min-height:205px;align-items:center}
+.auto-hero-v2 .auto-hero-copy h2{font:clamp(32px,4vw,48px) Italiana,Georgia,serif;letter-spacing:-.025em;margin:12px 0 7px}
+.auto-orbit-scene{position:relative;width:205px;height:190px;flex:0 0 205px;display:grid;place-items:center}
+.auto-orbit-scene .auto-orbit{position:absolute;inset:15px;border:1px solid rgba(89,151,197,.25);border-radius:50%;box-shadow:inset 0 0 28px rgba(93,174,225,.08),0 0 22px rgba(100,170,215,.08)}
+.auto-orbit-scene .auto-orbit-a{transform:rotateX(65deg) rotateZ(-24deg)}
+.auto-orbit-scene .auto-orbit-b{inset:30px 7px;transform:rotateY(62deg) rotateZ(26deg)}
+.auto-orbit-scene .auto-orbit-c{inset:22px 22px;transform:rotateX(70deg) rotateZ(65deg)}
+.auto-orbit-scene .auto-orbit-core{width:92px;height:92px;border-radius:50%;display:grid;place-content:center;text-align:center;background:linear-gradient(145deg,#fff,#e7f2fb);border:1px solid rgba(255,255,255,.95);box-shadow:0 16px 38px rgba(70,119,154,.2),inset 0 1px #fff}
+.auto-orbit-scene .auto-orbit-core span{font:26px Italiana,Georgia,serif;color:#274b6c}.auto-orbit-scene .auto-orbit-core small{font-size:7px;letter-spacing:1.5px;color:#7e8b96}
+.auto-orbit-scene .auto-orbit-node{position:absolute;width:10px;height:10px;border-radius:50%;background:#d6bd88;box-shadow:0 0 0 5px rgba(214,189,136,.16),0 0 15px rgba(214,189,136,.55)}
+.auto-orbit-scene .node-one{top:25px;right:36px}.auto-orbit-scene .node-two{bottom:28px;left:34px}.auto-orbit-scene .node-three{top:86px;left:8px;width:7px;height:7px}
+.auto-panel-v2{padding:0;overflow:hidden;border-radius:22px;transition:box-shadow .3s,border-color .3s}
+.auto-panel-v2>summary{list-style:none;display:flex;align-items:center;gap:14px;min-height:88px;padding:17px 21px;cursor:pointer;position:relative;z-index:2;background:linear-gradient(110deg,rgba(255,255,255,.78),rgba(238,246,252,.52));}
+.auto-panel-v2>summary::-webkit-details-marker{display:none}
+.auto-panel-v2>summary:hover{background:linear-gradient(110deg,rgba(255,255,255,.96),rgba(231,243,252,.8))}
+.auto-summary-index{width:42px;height:42px;flex:0 0 42px;border-radius:14px;display:grid;place-items:center;font:19px Italiana,Georgia,serif;background:linear-gradient(145deg,#fff,#eaf3fa);border:1px solid rgba(115,158,190,.2);box-shadow:0 7px 18px rgba(75,120,150,.1);color:#47677f}
+.auto-summary-copy{display:grid;gap:5px;min-width:0;flex:1}
+.auto-summary-copy b{font-size:16px;letter-spacing:-.02em;color:#263b4b}
+.auto-summary-copy small{font-size:11px;color:var(--muted);line-height:1.45}
+.auto-summary-plus{width:30px;height:30px;flex:0 0 30px;border-radius:50%;border:1px solid rgba(171,146,99,.35);position:relative;background:rgba(255,255,255,.55)}
+.auto-summary-plus:before,.auto-summary-plus:after{content:"";position:absolute;left:9px;right:9px;top:14px;height:1.5px;background:#a98a53;transition:transform .3s}
+.auto-summary-plus:after{transform:rotate(90deg)}
+.auto-panel-v2[open] .auto-summary-plus:after{transform:rotate(0)}
+.auto-panel-v2[open]{border-color:rgba(116,165,198,.42);box-shadow:0 24px 50px -28px rgba(62,113,151,.32),inset 0 1px #fff}
+.auto-panel-body-v2{padding:22px 23px 24px;border-top:1px solid rgba(119,157,185,.18);animation:autoPanelReveal .42s cubic-bezier(.2,.75,.25,1) both}
+@keyframes autoPanelReveal{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.auto-overview-panel{--workspace-accent:#6d9dbb}.auto-library-panel{--workspace-accent:#70a99a}.auto-metadata-panel{--workspace-accent:#9d8fc0}.auto-scheduler-panel{--workspace-accent:#bd9c63}.auto-publishing-panel{--workspace-accent:#6f9fbe}.auto-logs-panel{--workspace-accent:#9a8d77}
+.auto-panel-v2>summary .auto-summary-index{border-color:color-mix(in srgb,var(--workspace-accent) 35%,white);color:var(--workspace-accent)}
+.auto-panel-v2[open]>summary{border-left:3px solid var(--workspace-accent)}
+.auto-overview-banner{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:19px 21px;border-radius:17px;background:linear-gradient(115deg,rgba(225,240,250,.8),rgba(255,255,255,.75));border:1px solid rgba(116,162,194,.2)}
+.auto-overview-banner>div{display:grid;gap:7px}.auto-overview-banner small,.auto-subhead>div>span,.auto-workspace-heading>div>span,.auto-schedule-composer>div>span{font-size:9px;letter-spacing:1.7px;font-weight:800;color:var(--muted)}
+.auto-overview-banner strong{font-size:16px;color:var(--text)}.auto-overview-caption{font-size:10px;color:var(--muted)}
+.auto-overview-banner>b{font:38px Italiana,Georgia,serif;color:#a88a56}
+.auto-progress-v2{height:9px;margin:12px 0 18px;background:rgba(130,156,174,.15);border-radius:99px;overflow:hidden}
+.auto-progress-v2 i{background:linear-gradient(90deg,#8dc5e9,#cbb27f);box-shadow:0 0 14px rgba(125,184,220,.42);transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.auto-time-grid-v2>div{border-radius:15px;background:rgba(255,255,255,.66);border:1px solid rgba(120,158,185,.2);padding:15px}
+.auto-time-grid-v2>div b{font-size:17px}
+.auto-subhead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:23px 0 12px}
+.auto-subhead>div{display:grid;gap:5px}.auto-subhead h3{font-size:15px;letter-spacing:-.02em;color:var(--text);text-transform:none}
+.auto-workspace-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:17px}
+.auto-workspace-heading>div:first-child{min-width:0}.auto-workspace-heading h3{font:25px Italiana,Georgia,serif;color:var(--text);letter-spacing:-.02em;margin:5px 0}.auto-workspace-heading p{font-size:11px;color:var(--muted);line-height:1.65;margin:0;max-width:720px}
+.auto-library-stats,.auto-scheduler-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.auto-library-stats>div,.auto-scheduler-stats>div{padding:15px;border:1px solid rgba(118,157,185,.2);border-radius:15px;background:linear-gradient(145deg,rgba(255,255,255,.8),rgba(235,245,251,.58));display:grid;gap:7px}
+.auto-library-stats small,.auto-scheduler-stats small,.auto-control-status-grid small{font-size:8px;letter-spacing:1.4px;color:var(--muted);font-weight:800}
+.auto-library-stats b,.auto-scheduler-stats b{font:25px Italiana,Georgia,serif;color:var(--text)}
+.auto-library-toolbar,.auto-log-toolbar{display:flex;align-items:center;gap:10px;margin:15px 0}
+.auto-search-field{display:flex;align-items:center;gap:8px;flex:1;min-width:0;border:1px solid rgba(118,157,185,.25);border-radius:12px;padding:0 11px;background:rgba(255,255,255,.72);margin:0}
+.auto-search-field span{font-size:20px;color:#8ba5b8}.auto-search-field input{border:0;background:transparent;margin:0;padding:11px 2px;min-width:0;box-shadow:none}
+.auto-library-toolbar select,.auto-log-toolbar select,.auto-metadata-select-card select{width:auto;min-width:165px;margin:0;padding:10px;border-radius:12px;background:rgba(255,255,255,.8);border:1px solid rgba(118,157,185,.25);color:var(--text)}
+.auto-library-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.auto-asset-tile{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px;border-radius:15px;border:1px solid rgba(118,157,185,.2);background:linear-gradient(130deg,rgba(255,255,255,.8),rgba(236,245,251,.62));min-width:0;transition:transform .25s,box-shadow .25s}
+.auto-asset-tile:hover{transform:translateY(-2px);box-shadow:0 12px 25px rgba(70,120,155,.1)}
+.auto-asset-icon{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#fff,#e5f1f8);color:#6d91aa;font-size:20px;border:1px solid rgba(120,160,190,.2)}
+.auto-asset-info{min-width:0;display:grid;gap:5px}.auto-asset-info b{font-size:12px;overflow-wrap:anywhere}.auto-asset-info small{font-size:9px;color:var(--muted)}
+.auto-asset-state{font-size:8px;letter-spacing:.7px;padding:6px 8px;border-radius:99px;background:rgba(118,169,146,.12);color:#54866e;white-space:nowrap}
+.auto-asset-state.pending{background:rgba(194,159,98,.13);color:#98783e}.auto-asset-state.missing{background:rgba(184,105,105,.12);color:#a75c5c}
+.auto-asset-actions{grid-column:2/-1;display:flex;justify-content:flex-end;gap:7px}.auto-asset-actions .btn{padding:7px 10px;font-size:10px}
+.auto-workspace-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid rgba(120,157,184,.18);margin-top:18px;padding-top:14px}
+.auto-workspace-footer>span{font-size:9px;color:var(--muted);line-height:1.5}
+.auto-metadata-orb{width:58px;height:58px;display:grid;place-items:center;border-radius:19px;font-size:26px;color:#8173aa;background:radial-gradient(circle at 35% 25%,#fff,#e8e4f5 75%);box-shadow:0 12px 28px rgba(132,118,177,.16);animation:autoOrbFloat 4.2s ease-in-out infinite}
+@keyframes autoOrbFloat{50%{transform:translateY(-5px) rotate(5deg)}}
+.auto-metadata-layout{display:grid;grid-template-columns:minmax(210px,.78fr) minmax(0,1.5fr);gap:15px}
+.auto-metadata-select-card,.auto-metadata-form{padding:17px;border-radius:17px;border:1px solid rgba(135,125,176,.2);background:linear-gradient(145deg,rgba(255,255,255,.82),rgba(242,239,250,.52))}
+.auto-metadata-select-card label,.auto-metadata-form label,.auto-schedule-fields label{font-size:10px;font-weight:700;letter-spacing:.4px;color:var(--muted)}
+.auto-metadata-select-card select{width:100%;margin:8px 0 12px}
+.auto-metadata-record{padding:13px;border-radius:12px;background:rgba(255,255,255,.65);font-size:10px;color:var(--muted);line-height:1.7;min-height:82px}
+.auto-metadata-form input,.auto-metadata-form textarea{background:rgba(255,255,255,.78);border-color:rgba(135,125,176,.2)}
+.auto-metadata-form textarea{resize:vertical}
+.auto-metadata-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:6px}
+.auto-timezone-chip{border:1px solid rgba(190,160,105,.3);border-radius:12px;padding:10px 13px;background:rgba(255,255,255,.72);font-size:10px;color:#987b4b;white-space:nowrap}
+.auto-schedule-composer{padding:17px;border-radius:17px;background:linear-gradient(125deg,rgba(248,244,232,.82),rgba(255,255,255,.72));border:1px solid rgba(190,160,105,.22)}
+.auto-schedule-composer h4{font:22px Italiana,Georgia,serif;margin:5px 0 13px;color:var(--text)}
+.auto-schedule-fields{display:grid;grid-template-columns:1.1fr 1fr auto;align-items:end;gap:12px}
+.auto-schedule-fields select,.auto-schedule-fields input{margin:7px 0 0;background:rgba(255,255,255,.8)}
+.auto-scheduler-queue{display:grid;gap:10px}.auto-scheduler-queue .queue-card{margin:0}
+.auto-control-hero{display:grid;grid-template-columns:160px minmax(0,1fr);align-items:center;gap:22px;padding:22px;border-radius:20px;background:linear-gradient(120deg,rgba(228,241,250,.9),rgba(255,255,255,.8) 62%,rgba(247,239,220,.52));border:1px solid rgba(114,160,190,.2)}
+.auto-control-emblem{width:145px;height:145px;border-radius:50%;position:relative;display:grid;place-items:center;background:radial-gradient(circle,#fff 0 35%,rgba(225,239,248,.75) 36% 55%,rgba(255,255,255,.35) 56%);box-shadow:0 15px 35px rgba(73,119,151,.12),inset 0 0 0 1px rgba(255,255,255,.9)}
+.auto-control-emblem>span{width:77px;height:77px;border-radius:50%;display:grid;place-content:center;text-align:center;background:linear-gradient(145deg,#fff,#edf5fa);border:1px solid rgba(115,157,186,.22);font-size:23px;color:#4f7997;z-index:1;box-shadow:0 6px 18px rgba(70,110,140,.12)}
+.auto-control-emblem>span small{font-size:7px;letter-spacing:1.5px;color:var(--muted)}
+.auto-control-ripple{position:absolute;inset:9px;border:1px solid rgba(116,167,200,.35);border-radius:50%;animation:autoRipple 4s ease-out infinite}
+.auto-control-ripple:nth-child(2){animation-delay:2s}
+@keyframes autoRipple{0%{transform:scale(.82);opacity:.7}100%{transform:scale(1.12);opacity:0}}
+.auto-control-copy>span{font-size:9px;letter-spacing:1.8px;font-weight:800;color:#8d7a54}
+.auto-control-copy h3{font:31px Italiana,Georgia,serif;color:var(--text);margin:7px 0}
+.auto-control-copy p{font-size:11px;line-height:1.7;color:var(--muted);max-width:700px;margin:0}
+.auto-control-badges{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+.auto-control-badges span{font-size:8px;letter-spacing:.8px;padding:7px 9px;border-radius:99px;background:rgba(255,255,255,.72);border:1px solid rgba(117,157,185,.18);color:#58768c}
+.auto-control-status-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+.auto-control-status-grid>div{display:grid;gap:7px;padding:13px;border-radius:13px;background:rgba(255,255,255,.75);border:1px solid rgba(116,157,185,.2)}
+.auto-control-status-grid b{font-size:12px;color:#547d6c}
+.auto-control-action{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:16px 18px;border-radius:16px;background:linear-gradient(110deg,rgba(255,255,255,.9),rgba(237,246,251,.75));border:1px solid rgba(116,157,185,.22)}
+.auto-control-action>div{display:grid;gap:5px}.auto-control-action b{font-size:13px}.auto-control-action small{font-size:10px;color:var(--muted)}
+.auto-run-button{padding:13px 20px;min-width:145px;background:linear-gradient(120deg,#e4d3ad,#f8f2e5);border-color:rgba(175,145,91,.45);color:#4f4431;font-weight:800}
+.auto-run-button span{margin-left:12px}
+.auto-safety-notice{background:rgba(189,157,98,.1);border-color:rgba(189,157,98,.25)}
+.auto-log-toolbar{margin-bottom:10px}.auto-log-summary{display:flex;gap:18px;flex-wrap:wrap;padding:11px 13px;border-radius:12px;background:rgba(244,241,233,.62);border:1px solid rgba(170,150,112,.16);font-size:8px;letter-spacing:1.1px;color:var(--muted)}
+.auto-log-summary b{font-size:11px;color:var(--text);margin-left:5px}
+.auto-logbook-v2{display:grid;gap:9px;margin-top:12px}
+.auto-log-entry{border:1px solid rgba(140,135,119,.2);border-radius:14px;background:rgba(255,255,255,.72);overflow:hidden}
+.auto-log-entry>summary{display:flex;align-items:center;gap:10px;list-style:none;padding:13px;cursor:pointer}
+.auto-log-entry>summary::-webkit-details-marker{display:none}
+.auto-log-entry>summary>span:nth-child(2){display:grid;gap:4px;flex:1;min-width:0}
+.auto-log-entry>summary b{font-size:11px;overflow-wrap:anywhere}.auto-log-entry>summary small{font-size:9px;color:var(--muted)}
+.auto-log-dot{width:9px;height:9px;border-radius:50%;background:#b7a57d;box-shadow:0 0 0 4px rgba(183,165,125,.12)}
+.auto-log-dot.failed,.auto-log-dot.blocked{background:#bd7777;box-shadow:0 0 0 4px rgba(189,119,119,.12)}
+.auto-log-dot.processing{background:#6d9fc1;box-shadow:0 0 0 4px rgba(109,159,193,.12)}
+.auto-log-entry-body{padding:0 13px 13px}.auto-log-entry-body .auto-stage-list{margin-top:8px}
+.auto-log-entry-body .auto-log-lines{padding:10px;border-radius:10px;background:rgba(241,244,246,.7);margin-top:9px}
+@media(max-width:760px){.auto-hero-v2 .auto-hero-top{flex-wrap:wrap}.auto-orbit-scene{width:150px;height:145px;flex-basis:150px;margin:auto}.auto-library-grid{grid-template-columns:1fr}.auto-metadata-layout{grid-template-columns:1fr}.auto-schedule-fields{grid-template-columns:1fr}.auto-control-hero{grid-template-columns:1fr;text-align:center}.auto-control-emblem{margin:auto}.auto-control-badges{justify-content:center}.auto-workspace-footer{align-items:flex-start;flex-direction:column}.auto-library-stats,.auto-scheduler-stats,.auto-control-status-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.auto-panel-v2>summary{padding:14px 12px;gap:9px;min-height:78px}.auto-summary-index{width:34px;height:34px;flex-basis:34px;font-size:16px;border-radius:11px}.auto-summary-copy b{font-size:13px}.auto-summary-copy small{font-size:9px}.auto-summary-plus{width:25px;height:25px;flex-basis:25px}.auto-summary-plus:before,.auto-summary-plus:after{left:7px;right:7px;top:11px}.auto-panel-body-v2{padding:14px 12px 17px}.auto-library-stats,.auto-scheduler-stats{gap:7px}.auto-library-stats>div,.auto-scheduler-stats>div{padding:11px}.auto-library-toolbar,.auto-log-toolbar{align-items:stretch;flex-direction:column}.auto-library-toolbar select,.auto-log-toolbar select{width:100%}.auto-asset-tile{grid-template-columns:38px minmax(0,1fr);gap:9px;padding:11px}.auto-asset-icon{width:37px;height:37px}.auto-asset-state{grid-column:2;justify-self:start}.auto-asset-actions{grid-column:1/-1}.auto-workspace-heading{align-items:flex-start}.auto-workspace-heading h3{font-size:22px}.auto-overview-banner{padding:14px}.auto-overview-banner>b{font-size:30px}.auto-time-grid-v2>div{padding:11px}.auto-time-grid-v2>div b{font-size:14px}.auto-control-status-grid{gap:7px}.auto-control-status-grid>div{padding:10px}.auto-control-action{align-items:stretch;flex-direction:column}.auto-run-button{width:100%}.auto-control-copy h3{font-size:26px}.auto-log-summary{gap:9px}.auto-schedule-fields .btn{width:100%}}
+@media(prefers-reduced-motion:reduce){.auto-panel-body-v2,.auto-metadata-orb,.auto-control-ripple{animation:none!important}}
+
 </style></head>
 <body><div class="ambient" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><div class="orb three"></div></div><div class="cursor-glow" aria-hidden="true"></div><div class="shell">
 <aside class="sidebar"><div class="brand">AIT</div><div class="brand-sub">AAYAM INTELLIGENCE<br>TECHNOLOGIES</div>
@@ -249,42 +365,94 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 <div class="card span5"><h2>System status</h2><div class="setting-line row"><span class="muted">API service</span><span class="pill" id="apiState">Checking</span></div><div class="setting-line row"><span class="muted">YouTube OAuth</span><span class="pill">Not connected</span></div><div class="setting-line row"><span class="muted">Owner access</span><span class="pill" id="ownerState">Not configured</span></div><div class="setting-line row"><span class="muted">AutoClip modules</span><span class="pill">Excluded</span></div></div>
 <div class="card span12"><div class="row"><h2>Recent publishing activity</h2><button class="btn secondary" onclick="loadJobs()">Refresh</button></div><div id="recent" class="empty">No publishing activity yet.</div></div></div></section>
 <section class="section" id="autopilot">
-<div class="grid auto-workspace">
-<div class="card span12 auto-hero auto-hero-premium">
+<div class="grid auto-workspace auto-workspace-v2">
+<div class="card span12 auto-hero auto-hero-premium auto-hero-v2">
  <div class="auto-hero-top">
-  <div class="auto-hero-copy"><div class="eyebrow">AIS AUTO · AUTONOMOUS PUBLISHING WORKSPACE</div><h2>Precision in every publishing stage.</h2><p class="note">A unified command view for content readiness, owner approval, queue health and safe execution. Every metric below is connected to the live AIS AUTO workspace.</p><div class="auto-hero-tags"><span class="auto-hero-tag"><i></i> MANUAL CONTROL</span><span class="auto-hero-tag">DRY-RUN VALIDATION</span><span class="auto-hero-tag">LIVE UPLOAD LOCKED</span></div></div>
-  <div class="auto-hero-art" aria-hidden="true"><div class="auto-orbit auto-orbit-a"></div><div class="auto-orbit auto-orbit-b"></div><div class="auto-orbit auto-orbit-c"></div><div class="auto-orbit-core"><span>AIT</span><small>AIS AUTO</small></div><div class="auto-orbit-node node-one"></div><div class="auto-orbit-node node-two"></div><div class="auto-orbit-node node-three"></div></div>
+  <div class="auto-hero-copy"><div class="eyebrow">AIS AUTO · AUTONOMOUS PUBLISHING WORKSPACE</div><h2>Autopilot Operations</h2><p class="note">A complete command workspace for content, metadata, scheduling, safe publishing control and execution intelligence.</p><div class="auto-hero-tags"><span class="auto-hero-tag"><i></i> MANUAL CONTROL</span><span class="auto-hero-tag">DRY-RUN VALIDATION</span><span class="auto-hero-tag">LIVE UPLOAD LOCKED</span></div></div>
+  <div class="auto-orbit-scene" aria-hidden="true"><div class="auto-orbit auto-orbit-a"></div><div class="auto-orbit auto-orbit-b"></div><div class="auto-orbit auto-orbit-c"></div><div class="auto-orbit-core"><span>AIT</span><small>AIS AUTO</small></div><div class="auto-orbit-node node-one"></div><div class="auto-orbit-node node-two"></div><div class="auto-orbit-node node-three"></div></div>
   <span class="pill auto-safety-pill" id="autoSafety">SAFE MODE · LIVE LOCKED</span>
  </div>
- <div class="auto-hero-flow" aria-label="Publishing workflow overview"><div><span>01</span><b>Content intake</b><small>Source & availability</small></div><i aria-hidden="true"></i><div><span>02</span><b>Metadata review</b><small>Owner approval</small></div><i aria-hidden="true"></i><div><span>03</span><b>Queue & schedule</b><small>Ready for validation</small></div><i aria-hidden="true"></i><div><span>04</span><b>Safe execution</b><small>Manual dry-run</small></div></div>
+ <div class="auto-hero-flow" aria-label="Publishing workflow overview"><div><span>01</span><b>Content intake</b><small>Source & availability</small></div><i aria-hidden="true"></i><div><span>02</span><b>Metadata review</b><small>Owner approval</small></div><i aria-hidden="true"></i><div><span>03</span><b>Queue & schedule</b><small>Readiness & timing</small></div><i aria-hidden="true"></i><div><span>04</span><b>Safe execution</b><small>Manual dry-run</small></div></div>
  <div class="auto-kpis">
   <div><small>QUEUE WAITING</small><b id="autoQueued">0</b></div><div><small>IN PROCESS</small><b id="autoProcessing">0</b></div><div><small>COMPLETED DRY RUNS</small><b id="autoCompleted">0</b></div><div><small>FAILED / BLOCKED</small><b id="autoFailed">0</b></div>
  </div>
 </div>
-<details class="card span12 auto-panel" open><summary><span><b>01 · Automation Overview</b><small>Pipeline telemetry · overall progress · elapsed and estimated time</small></span><span class="pill" id="overviewState">MONITORING</span></summary><div class="auto-panel-body">
- <div class="auto-progress-head"><div><small>ACTIVE JOB PROGRESS</small><strong id="activeProgressLabel">No job currently processing</strong></div><b id="activeProgressPct">0%</b></div><div class="auto-progress"><i id="activeProgressBar" style="width:0%"></i></div>
- <div class="auto-time-grid"><div><small>ELAPSED TIME</small><b id="activeElapsed">—</b></div><div><small>EST. REMAINING</small><b id="activeEta">—</b></div><div><small>ACTIVE STAGE</small><b id="activeStage">Waiting</b></div><div><small>JOB ID</small><b id="activeJobId">—</b></div></div>
- <div id="autoPipeline" class="auto-stage-list"><div class="empty">Loading pipeline telemetry…</div></div>
-</div></details>
-<details class="card span12 auto-panel"><summary><span><b>02 · Content & Library</b><small>Source videos · file availability · metadata readiness</small></span><span class="pill" id="contentCount">LIBRARY</span></summary><div class="auto-panel-body">
- <div class="row"><p class="note">Live content records from the AIS AUTO library. Owner authorization is required.</p><button class="btn secondary" onclick="loadAutoContent()">Refresh library</button></div><div id="autoContent" class="empty">Enter your owner token in Manual Publishing, then refresh.</div>
- <button class="btn secondary" onclick="switchSection('library',document.querySelector('[data-tab=library]'))">Open full Content Library</button>
-</div></details>
-<details class="card span12 auto-panel"><summary><span><b>03 · Metadata & Approval</b><small>Metadata readiness · explicit owner approval gate</small></span><span class="pill">APPROVAL GATE</span></summary><div class="auto-panel-body">
- <div class="auto-workflow-grid"><div class="auto-workflow-step"><span>01</span><b>Prepare metadata</b><small>Title · description · tags</small></div><div class="auto-workflow-step"><span>02</span><b>Review content</b><small>Confirm source file and metadata</small></div><div class="auto-workflow-step"><span>03</span><b>Approve explicitly</b><small>Approval is required before scheduling</small></div></div>
- <p class="note">Metadata editing and owner approval are already connected to the secure API. Continue in the existing form.</p><button class="btn" onclick="switchSection('manual',document.querySelector('[data-tab=manual]'))">Open Metadata & Approval workspace</button>
-</div></details>
-<details class="card span12 auto-panel"><summary><span><b>04 · Scheduler & Queue</b><small>Queued jobs · schedule timestamps · processing state</small></span><span class="pill" id="queueCount">QUEUE</span></summary><div class="auto-panel-body">
- <div class="row"><p class="note">Refresh to inspect the latest queue state. Autopilot is OFF. Jobs run only when the owner starts a manual dry-run cycle.</p><button class="btn secondary" onclick="loadJobs();loadAutopilot()">Refresh queue</button></div><div id="autoQueue" class="empty">Loading queue…</div>
-</div></details>
-<details class="card span12 auto-panel"><summary><span><b>05 · Publishing Control</b><small>Manual execution · dry-run validation · safety lock</small></span><span class="pill">MANUAL ONLY</span></summary><div class="auto-panel-body">
- <div class="auto-control-card"><div><b>Run safe processing cycle</b><small>Processes due, approved jobs and validates metadata + source file. It does not upload to YouTube.</small></div><button class="btn" id="runWorkerBtn" onclick="runWorker()">Start Process</button></div>
- <div class="auto-safety-line"><span>Automatic publishing</span><b>OFF</b><span>Publishing mode</span><b id="autoMode">DRY RUN</b><span>Live upload</span><b>LOCKED</b></div>
- <div id="autoMsg" class="toast"></div><div class="notice">Safety lock active: AUTO_PUBLISH_ENABLED=false · PUBLISH_MODE=dry_run · Live YouTube publishing remains disabled. No environment variables or credentials are changed.</div>
-</div></details>
-<details class="card span12 auto-panel"><summary><span><b>06 · Automation Activity & Logs</b><small>Stage-by-stage history · timestamps · expandable execution details</small></span><span class="pill">LOGBOOK</span></summary><div class="auto-panel-body">
- <div class="row"><p class="note">Execution history is read from persisted job telemetry, not simulated progress.</p><button class="btn secondary" onclick="loadAutopilot()">Refresh logs</button></div><div id="autoActivity" class="auto-logbook empty">Loading execution history…</div>
-</div></details>
+
+<details class="card span12 auto-panel auto-panel-v2 auto-overview-panel" open ontoggle="if(this.open)refreshAutopilotWorkspace('overview')">
+ <summary><span class="auto-summary-index">01</span><span class="auto-summary-copy"><b>Automation Overview</b><small>Live telemetry · active job progress · worker timeline</small></span><span class="pill" id="overviewState">MONITORING</span><span class="auto-summary-plus"></span></summary>
+ <div class="auto-panel-body auto-panel-body-v2">
+  <div class="auto-overview-banner"><div><small>ACTIVE JOB PROGRESS</small><strong id="activeProgressLabel">No job currently processing</strong><span class="auto-overview-caption">Live worker telemetry · refreshes from the AIS AUTO API</span></div><b id="activeProgressPct">0%</b></div>
+  <div class="auto-progress auto-progress-v2"><i id="activeProgressBar" style="width:0%"></i></div>
+  <div class="auto-time-grid auto-time-grid-v2"><div><small>ELAPSED TIME</small><b id="activeElapsed">—</b></div><div><small>EST. REMAINING</small><b id="activeEta">—</b></div><div><small>ACTIVE STAGE</small><b id="activeStage">Waiting</b></div><div><small>JOB ID</small><b id="activeJobId">—</b></div></div>
+  <div class="auto-subhead"><div><span>WORKER PIPELINE</span><h3>Stage-by-stage execution</h3></div><button class="btn secondary" onclick="loadAutopilot()">Refresh telemetry</button></div>
+  <div id="autoPipeline" class="auto-stage-list"><div class="empty">Loading pipeline telemetry…</div></div>
+ </div>
+</details>
+
+<details class="card span12 auto-panel auto-panel-v2 auto-library-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('library')">
+ <summary><span class="auto-summary-index">02</span><span class="auto-summary-copy"><b>Content & Library</b><small>Source videos · asset health · availability · metadata readiness</small></span><span class="pill" id="autoLibraryCount">LIBRARY</span><span class="auto-summary-plus"></span></summary>
+ <div class="auto-panel-body auto-panel-body-v2">
+  <div class="auto-workspace-heading"><div><span>ASSET MANAGEMENT</span><h3>Source content library</h3><p>Review the real content records stored by AIS AUTO. Asset actions remain owner-authorized.</p></div><button class="btn secondary" onclick="refreshAutopilotWorkspace('library')">↻ Refresh library</button></div>
+  <div class="auto-library-stats"><div><small>TOTAL ASSETS</small><b id="autoLibTotal">—</b></div><div><small>APPROVED</small><b id="autoLibApproved">—</b></div><div><small>PENDING REVIEW</small><b id="autoLibPending">—</b></div><div><small>MISSING SOURCE</small><b id="autoLibMissing">—</b></div></div>
+  <div class="auto-library-toolbar"><label class="auto-search-field"><span>⌕</span><input id="autoLibrarySearch" placeholder="Search filename or title" oninput="renderAutoLibrary()"></label><select id="autoLibraryFilter" onchange="renderAutoLibrary()"><option value="all">All assets</option><option value="approved">Approved</option><option value="pending">Pending approval</option><option value="missing">Missing source</option></select></div>
+  <div id="autoLibraryGrid" class="auto-library-grid"><div class="empty">Open this section to load the content library.</div></div>
+  <div class="auto-workspace-footer"><span>Owner authorization is read from the existing Manual Publishing token field.</span><button class="btn secondary" onclick="switchSection('library',document.querySelector('[data-tab=library]'))">Open full library workspace ↗</button></div>
+ </div>
+</details>
+
+<details class="card span12 auto-panel auto-panel-v2 auto-metadata-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('metadata')">
+ <summary><span class="auto-summary-index">03</span><span class="auto-summary-copy"><b>Metadata & Approval</b><small>Metadata Studio · title · description · tags · explicit owner approval</small></span><span class="pill">APPROVAL GATE</span><span class="auto-summary-plus"></span></summary>
+ <div class="auto-panel-body auto-panel-body-v2">
+  <div class="auto-workspace-heading"><div><span>EDITORIAL WORKSPACE</span><h3>Metadata Studio</h3><p>Prepare, validate and approve metadata before a content item can be scheduled.</p></div><div class="auto-metadata-orb" aria-hidden="true">✧</div></div>
+  <div class="auto-metadata-layout">
+   <div class="auto-metadata-select-card"><label for="autoMetadataSelect">Select source content</label><select id="autoMetadataSelect" onchange="loadAutoMetadataRecord(this.value)"><option value="">Choose a content item</option></select><div class="auto-metadata-record" id="autoMetadataRecord">Select a source video to load its current metadata and approval status.</div></div>
+   <div class="auto-metadata-form">
+    <input type="hidden" id="autoMetadataContentId">
+    <label for="autoMetadataTitle">Video title · max 100 characters</label><input id="autoMetadataTitle" maxlength="100" placeholder="Write a clear, accurate title">
+    <label for="autoMetadataDescription">Description · max 5,000 characters</label><textarea id="autoMetadataDescription" rows="4" maxlength="5000" placeholder="Describe the content for viewers"></textarea>
+    <label for="autoMetadataTags">Tags · comma separated, up to 30</label><input id="autoMetadataTags" placeholder="topic, creator, category">
+    <div class="auto-metadata-actions"><button class="btn secondary" onclick="saveAutoMetadata()">Save metadata</button><button class="btn" onclick="approveAutoMetadata()">Approve metadata</button></div>
+    <div id="autoMetadataMsg" class="toast" aria-live="polite"></div>
+   </div>
+  </div>
+  <div class="auto-workspace-footer"><span>Approval is an explicit owner action. Saving metadata does not approve or schedule a video.</span><button class="btn secondary" onclick="switchSection('manual',document.querySelector('[data-tab=manual]'))">Open full manual workspace ↗</button></div>
+ </div>
+</details>
+
+<details class="card span12 auto-panel auto-panel-v2 auto-scheduler-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('scheduler')">
+ <summary><span class="auto-summary-index">04</span><span class="auto-summary-copy"><b>Scheduler & Queue</b><small>Candidate windows · schedule timestamps · queue health · processing state</small></span><span class="pill" id="autoSchedulerCount">SCHEDULER</span><span class="auto-summary-plus"></span></summary>
+ <div class="auto-panel-body auto-panel-body-v2">
+  <div class="auto-workspace-heading"><div><span>SCHEDULING INTELLIGENCE</span><h3>Next publishing windows</h3><p>Schedule only approved content with an available source file. All times use your browser's local timezone.</p></div><div class="auto-timezone-chip">◷ <span id="autoTimezone">Local time</span></div></div>
+  <div class="auto-scheduler-stats"><div><small>QUEUED JOBS</small><b id="autoSchedQueued">0</b></div><div><small>ACTIVE JOBS</small><b id="autoSchedActive">0</b></div><div><small>DRY-RUN COMPLETE</small><b id="autoSchedDone">0</b></div><div><small>NEEDS REVIEW</small><b id="autoSchedFailed">0</b></div></div>
+  <div class="auto-schedule-composer"><div><span>ADD TO SCHEDULE</span><h4>Schedule approved content</h4></div><div class="auto-schedule-fields"><label>Approved video<select id="autoScheduleContent"><option value="">Loading approved content…</option></select></label><label>Publishing date & time<input id="autoScheduleAt" type="datetime-local"></label><button class="btn" onclick="createAutoSchedule()">Add to queue</button></div><div id="autoScheduleMsg" class="toast" aria-live="polite"></div></div>
+  <div class="auto-subhead"><div><span>QUEUE TIMELINE</span><h3>Scheduled & active jobs</h3></div><button class="btn secondary" onclick="refreshAutopilotWorkspace('scheduler')">↻ Refresh queue</button></div>
+  <div id="autoSchedulerQueue" class="auto-scheduler-queue"><div class="empty">Open this section to load queue records.</div></div>
+  <div class="auto-workspace-footer"><span>Queued jobs are not published automatically. Worker execution remains manual and dry-run only.</span><button class="btn secondary" onclick="switchSection('queue',document.querySelector('[data-tab=queue]'))">Open full queue workspace ↗</button></div>
+ </div>
+</details>
+
+<details class="card span12 auto-panel auto-panel-v2 auto-publishing-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('control')">
+ <summary><span class="auto-summary-index">05</span><span class="auto-summary-copy"><b>Publishing Control</b><small>Manual execution · dry-run validation · publishing safety lock</small></span><span class="pill">MANUAL ONLY</span><span class="auto-summary-plus"></span></summary>
+ <div class="auto-panel-body auto-panel-body-v2">
+  <div class="auto-control-hero"><div class="auto-control-emblem"><div class="auto-control-ripple"></div><div class="auto-control-ripple"></div><span>◉<small>CONTROL</small></span></div><div class="auto-control-copy"><span>PUBLISHING CONTROL CENTER</span><h3 id="autoControlHeadline">Ready when approved.</h3><p>Run a manual validation cycle for due, approved jobs. The worker checks metadata and source availability; it does not upload videos.</p><div class="auto-control-badges"><span>✧ MANUAL EXECUTION</span><span>LIVE PUBLISH OFF</span><span>DRY RUN</span></div></div></div>
+  <div class="auto-control-status-grid"><div><small>PUBLISHING MODE</small><b id="autoControlMode">Checking…</b></div><div><small>AUTOMATIC PUBLISH</small><b id="autoControlAuto">Checking…</b></div><div><small>LIVE UPLOAD</small><b id="autoControlLive">Checking…</b></div><div><small>OWNER APPROVAL</small><b>REQUIRED</b></div></div>
+  <div class="auto-control-action"><div><b>Run safe processing cycle</b><small>Manual start · dry-run validation · no live upload</small></div><button class="btn auto-run-button" id="autoWorkspaceRunBtn" onclick="runWorkspaceWorker()">Start Process <span>↗</span></button></div>
+  <div id="autoControlMsg" class="toast" aria-live="polite"></div>
+  <div class="notice auto-safety-notice">Safety lock remains active: AUTO_PUBLISH_ENABLED=false · PUBLISH_MODE=dry_run · live YouTube publishing disabled. No environment variables, credentials or publishing locks are changed here.</div>
+  <div class="auto-workspace-footer"><span>Publishing control is intentionally owner-operated. No automatic execution is enabled.</span><button class="btn secondary" onclick="switchSection('settings',document.querySelector('[data-tab=settings]'))">Inspect system safety settings ↗</button></div>
+ </div>
+</details>
+
+<details class="card span12 auto-panel auto-panel-v2 auto-logs-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('logs')">
+ <summary><span class="auto-summary-index">06</span><span class="auto-summary-copy"><b>Automation Activity & Logs</b><small>Execution history · stage events · timestamps · technical details</small></span><span class="pill">LOGBOOK</span><span class="auto-summary-plus"></span></summary>
+ <div class="auto-panel-body auto-panel-body-v2">
+  <div class="auto-workspace-heading"><div><span>EXECUTION INTELLIGENCE</span><h3>Automation logbook</h3><p>Historical job records and worker telemetry loaded from persisted AIS AUTO API data.</p></div><button class="btn secondary" onclick="refreshAutopilotWorkspace('logs')">↻ Refresh logs</button></div>
+  <div class="auto-log-toolbar"><label class="auto-search-field"><span>⌕</span><input id="autoLogSearch" placeholder="Search job ID, platform or log message" oninput="renderAutoLogbook()"></label><select id="autoLogFilter" onchange="renderAutoLogbook()"><option value="all">All activity</option><option value="queued">Queued</option><option value="processing">Processing</option><option value="dry_run">Dry-run complete</option><option value="failed">Failed / blocked</option><option value="published">Published records</option></select></div>
+  <div class="auto-log-summary"><span>RECORDS <b id="autoLogTotal">0</b></span><span>FAILED / BLOCKED <b id="autoLogErrors">0</b></span><span>LAST REFRESH <b id="autoLogUpdated">—</b></span></div>
+  <div id="autoLogbook" class="auto-logbook-v2"><div class="empty">Open this section to load execution history.</div></div>
+  <div class="auto-workspace-footer"><span>Log entries are displayed as returned by the worker. No simulated progress or invented events.</span><button class="btn secondary" onclick="switchSection('queue',document.querySelector('[data-tab=queue]'))">Open queue diagnostics ↗</button></div>
+ </div>
+</details>
 </div></section>
 <section class="section" id="manual"><div class="grid workspace-grid">
 <div class="card span12 workspace-intro"><div><div class="eyebrow">MANUAL WORKSPACE · OWNER CONTROLLED</div><h2>Prepare & approve content</h2><p class="note">Upload your source video, complete its metadata, review it, and explicitly approve it before adding a schedule.</p></div><span class="pill">NO AUTO-PUBLISH</span></div>
@@ -352,6 +520,46 @@ function initMotion(){const reduce=matchMedia('(prefers-reduced-motion: reduce)'
  if(window.Lenis){if(matchMedia('(hover:hover) and (pointer:fine) and (min-width: 951px)').matches){const lenis=new Lenis({duration:.86,easing:t=>Math.min(1,1.001-Math.pow(2,-10*t)),smoothWheel:true,autoRaf:true});if(window.ScrollTrigger)lenis.on('scroll',window.ScrollTrigger.update)}}
  if(matchMedia('(hover:hover) and (pointer:fine)').matches){const cursor=$('.cursor-glow');window.addEventListener('pointermove',e=>{if(window.gsap)gsap.to(cursor,{x:e.clientX,y:e.clientY,duration:.22,ease:'power2.out'});else{cursor.style.left=e.clientX+'px';cursor.style.top=e.clientY+'px'}});document.querySelectorAll('.btn,.nav button').forEach(el=>{el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;if(window.gsap)gsap.to(el,{x:dx*.08,y:dy*.12,duration:.3,ease:'power2.out'})});el.addEventListener('pointerleave',()=>{if(window.gsap)gsap.to(el,{x:0,y:0,duration:.5,ease:'elastic.out(1,.45)'})})});document.querySelectorAll('.card').forEach(card=>{card.addEventListener('pointermove',e=>{const r=card.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,px=x/r.width,py=y/r.height;card.style.setProperty('--spot-x',x+'px');card.style.setProperty('--spot-y',y+'px');if(window.gsap)gsap.to(card,{rotateY:(px-.5)*7,rotateX:(.5-py)*7,duration:.45,ease:'power2.out',transformPerspective:1000,overwrite:'auto'})});card.addEventListener('pointerleave',()=>{if(window.gsap)gsap.to(card,{rotateX:0,rotateY:0,duration:.7,ease:'power3.out',overwrite:'auto'})})})}}
 function initAutopilotMotion(){if(!window.gsap||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const root=$('autopilot');if(!root||root.dataset.heroMotionReady)return;root.dataset.heroMotionReady='1';const orbit=root.querySelector('.auto-orbit-a'),node=root.querySelector('.auto-orbit-node'),core=root.querySelector('.auto-orbit-core');if(orbit)gsap.to(orbit,{rotation:360,duration:42,ease:'none',repeat:-1,transformOrigin:'50% 50%'});if(node)gsap.to(node,{y:-7,duration:2.8,ease:'sine.inOut',repeat:-1,yoyo:true});if(core)gsap.fromTo(core,{scale:.96},{scale:1.035,duration:3.6,ease:'sine.inOut',repeat:-1,yoyo:true});}
+
+/* Distinct Autopilot workspace controllers. All records come from the existing AIS AUTO API. */
+var autoLibraryCache=[],autoJobsCache=[];
+async function refreshAutopilotWorkspace(kind){
+ try{
+  if(kind==='overview'){await loadAutopilot();return}
+  if(kind==='library'){autoLibraryCache=await api('/api/content',{headers:auth()});const items=autoLibraryCache;$('autoLibraryCount').textContent=items.length+' ASSETS';$('autoLibTotal').textContent=items.length;$('autoLibApproved').textContent=items.filter(x=>x.metadata_approved).length;$('autoLibPending').textContent=items.filter(x=>!x.metadata_approved).length;$('autoLibMissing').textContent=items.filter(x=>!x.file_available).length;renderAutoLibrary();return}
+  if(kind==='metadata'){autoLibraryCache=await api('/api/content',{headers:auth()});const select=$('autoMetadataSelect'),previous=select.value;select.innerHTML='<option value="">Choose a content item</option>'+autoLibraryCache.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.filename||x.title||String(x.id).slice(0,8))+'</option>').join('');if(previous&&autoLibraryCache.some(x=>String(x.id)===previous))select.value=previous;else if(autoLibraryCache.length)select.value=String(autoLibraryCache[0].id);if(select.value)loadAutoMetadataRecord(select.value);else $('autoMetadataRecord').textContent='No source content is available yet. Upload a video in the Manual workspace first.';return}
+  if(kind==='scheduler'){const results=await Promise.all([api('/api/content',{headers:auth()}),api('/api/jobs')]);autoLibraryCache=results[0];autoJobsCache=results[1];const d=autoJobsCache,queued=d.filter(j=>j.status==='queued').length,active=d.filter(j=>j.status==='processing').length,done=d.filter(j=>j.status==='dry_run').length,failed=d.filter(j=>['failed','blocked'].includes(j.status)).length;$('autoSchedulerCount').textContent=queued+' QUEUED';$('autoSchedQueued').textContent=queued;$('autoSchedActive').textContent=active;$('autoSchedDone').textContent=done;$('autoSchedFailed').textContent=failed;$('autoTimezone').textContent=Intl.DateTimeFormat().resolvedOptions().timeZone||'Local time';const select=$('autoScheduleContent'),old=select.value,eligible=autoLibraryCache.filter(x=>x.metadata_approved&&x.file_available);select.innerHTML='<option value="">Select approved source video</option>'+eligible.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.title||x.filename||String(x.id).slice(0,8))+'</option>').join('');if(old&&eligible.some(x=>String(x.id)===old))select.value=old;$('autoSchedulerQueue').innerHTML=d.length?d.slice(0,12).map(renderQueueCard).join(''):'<div class="empty">No scheduled jobs yet. Approve a source video and add it to the queue above.</div>';return}
+  if(kind==='control'){const s=await api('/api/status');$('autoControlMode').textContent=String(s.publish_mode||'unknown').toUpperCase();$('autoControlAuto').textContent=s.auto_publish_enabled?'ENABLED':'DISABLED';$('autoControlLive').textContent=s.live_upload_enabled?'ENABLED':'LOCKED';$('autoControlHeadline').textContent=s.live_upload_enabled?'Live publishing is enabled in configuration.':'Ready when approved.';return}
+  if(kind==='logs'){autoJobsCache=await api('/api/jobs');$('autoLogTotal').textContent=autoJobsCache.length;$('autoLogErrors').textContent=autoJobsCache.filter(j=>['failed','blocked'].includes(j.status)).length;$('autoLogUpdated').textContent=new Date().toLocaleTimeString();renderAutoLogbook();return}
+ }catch(e){const target=kind==='metadata'?'autoMetadataMsg':kind==='scheduler'?'autoScheduleMsg':kind==='control'?'autoControlMsg':kind==='logs'?'autoLogbook':'autoLibraryGrid';const el=$(target);if(el)el.innerHTML='<div class="empty">'+escapeHtml(e.message)+'</div>'}
+}
+function renderAutoLibrary(){
+ const host=$('autoLibraryGrid');if(!host)return;const q=($('autoLibrarySearch').value||'').trim().toLowerCase(),filter=$('autoLibraryFilter').value;
+ const items=autoLibraryCache.filter(x=>{const text=[x.filename,x.title,x.id].join(' ').toLowerCase();if(q&&!text.includes(q))return false;if(filter==='approved'&&!x.metadata_approved)return false;if(filter==='pending'&&x.metadata_approved)return false;if(filter==='missing'&&x.file_available)return false;return true});
+ host.innerHTML=items.length?items.map(x=>{const missing=!x.file_available,pending=!x.metadata_approved,state=missing?'MISSING SOURCE':pending?'APPROVAL REQUIRED':'APPROVED',cls=missing?'missing':pending?'pending':'';return '<article class="auto-asset-tile"><div class="auto-asset-icon">▣</div><div class="auto-asset-info"><b>'+escapeHtml(x.filename||x.title||'Untitled asset')+'</b><small>'+escapeHtml(formatBytes(x.size))+' · '+(x.file_available?'Source available':'Source unavailable')+' · '+escapeHtml(fmtTime(x.created_at))+'</small></div><span class="auto-asset-state '+cls+'">'+state+'</span><div class="auto-asset-actions"><button class="btn secondary" onclick="loadAutoMetadataRecord(\''+String(x.id).replace(/'/g,"\\'")+'\');document.querySelector(\'#autopilot .auto-metadata-panel\').open=true">Edit metadata</button></div></article>'}).join(''):'<div class="empty">No assets match this filter. Refresh the library or change the search.</div>';
+}
+function loadAutoMetadataRecord(id){
+ const x=autoLibraryCache.find(v=>String(v.id)===String(id));if(!x)return;$('autoMetadataContentId').value=x.id;$('autoMetadataTitle').value=x.title||'';$('autoMetadataDescription').value=x.description||'';$('autoMetadataTags').value=Array.isArray(x.tags)?x.tags.join(', '):'';$('autoMetadataRecord').innerHTML='<b>'+escapeHtml(x.filename||'Source video')+'</b><br>File: '+(x.file_available?'Available':'Missing')+'<br>Metadata: '+(x.metadata_approved?'Approved':'Approval required')+'<br>Created: '+escapeHtml(fmtTime(x.created_at));$('autoMetadataSelect').value=String(x.id);
+}
+async function saveAutoMetadata(){
+ try{const id=$('autoMetadataContentId').value;if(!id)throw Error('Select a source video first');await api('/api/content/'+encodeURIComponent(id)+'/metadata',{method:'PUT',headers:{...auth(),'Content-Type':'application/json'},body:JSON.stringify({title:$('autoMetadataTitle').value,description:$('autoMetadataDescription').value,tags:$('autoMetadataTags').value.split(',').map(x=>x.trim()).filter(Boolean)})});message('autoMetadataMsg','Metadata saved. Owner approval is still required.');await refreshAutopilotWorkspace('metadata');await refreshAutopilotWorkspace('library')}catch(e){message('autoMetadataMsg',e.message,true)}
+}
+async function approveAutoMetadata(){
+ try{const id=$('autoMetadataContentId').value;if(!id)throw Error('Select a source video first');await api('/api/content/'+encodeURIComponent(id)+'/approve',{method:'POST',headers:auth()});message('autoMetadataMsg','Metadata approved. This content can now be scheduled.');await refreshAutopilotWorkspace('metadata');await refreshAutopilotWorkspace('scheduler')}catch(e){message('autoMetadataMsg',e.message,true)}
+}
+async function createAutoSchedule(){
+ try{const id=$('autoScheduleContent').value;if(!id)throw Error('Choose an approved source video first');const raw=$('autoScheduleAt').value;const d=await api('/api/content/'+encodeURIComponent(id)+'/schedule',{method:'POST',headers:{...auth(),'Content-Type':'application/json'},body:JSON.stringify({scheduled_at:raw?new Date(raw).toISOString():null})});message('autoScheduleMsg','Job added to queue: '+d.job_id);$('autoScheduleAt').value='';await refreshAutopilotWorkspace('scheduler');await loadJobs()}catch(e){message('autoScheduleMsg',e.message,true)}
+}
+async function runWorkspaceWorker(){
+ const button=$('autoWorkspaceRunBtn');if(button){button.disabled=true;button.textContent='Processing…'}
+ try{await runWorker();await refreshAutopilotWorkspace('control');await refreshAutopilotWorkspace('logs');await refreshAutopilotWorkspace('scheduler')}finally{if(button){button.disabled=false;button.innerHTML='Start Process <span>↗</span>'}}
+}
+function renderAutoLogbook(){
+ const host=$('autoLogbook');if(!host)return;const q=($('autoLogSearch').value||'').toLowerCase(),filter=$('autoLogFilter').value;
+ const items=autoJobsCache.filter(j=>{const hay=[j.id,j.platform,j.status,j.result?.current_step,...(j.result?.logs||[]).map(x=>x.message)].join(' ').toLowerCase();if(q&&!hay.includes(q))return false;if(filter==='failed'&&!['failed','blocked'].includes(j.status))return false;if(filter!=='all'&&filter!=='failed'&&j.status!==filter)return false;return true});
+ host.innerHTML=items.length?items.map(j=>{const r=j.result||{},logs=Array.isArray(r.logs)?r.logs:[],stages=Array.isArray(r.stages)?r.stages:[];return '<details class="auto-log-entry"><summary><i class="auto-log-dot '+escapeHtml(j.status)+'"></i><span><b>'+escapeHtml(String(j.id).slice(0,12))+' · '+escapeHtml(j.platform||'YouTube')+'</b><small>'+escapeHtml(String(j.status||'queued').toUpperCase())+' · '+escapeHtml(fmtTime(j.created_at))+' · '+logs.length+' log events</small></span><span class="pill">'+jobPct(j)+'%</span></summary><div class="auto-log-entry-body"><div class="auto-job-meta"><span>Scheduled '+escapeHtml(fmtTime(j.scheduled_at))+'</span><span>Elapsed '+fmtDuration(r.elapsed_seconds)+'</span><span>ETA '+(r.estimated_remaining_seconds==null?'—':fmtDuration(r.estimated_remaining_seconds))+'</span></div><div class="auto-stage-list">'+(stages.length?stages.map(stageMarkup).join(''):'<p class="note">No stage telemetry recorded for this job.</p>')+'</div><div class="auto-log-lines">'+(logs.length?logs.map(x=>'<div class="auto-log-line"><time>'+escapeHtml(fmtTime(x.time))+'</time><span><b>'+escapeHtml(String(x.level||'info').toUpperCase())+'</b> · '+escapeHtml(x.message||'')+'</span></div>').join(''):'<span class="muted">No execution log entries recorded.</span>')+'</div></div></details>'}).join(''):'<div class="empty">No execution records match this filter.</div>';
+}
+
 window.addEventListener('load',()=>{initMotion();initAutopilotMotion()},{once:true});
 loadStatus();loadJobs();loadSettings();
 </script></body></html>
