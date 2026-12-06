@@ -1,138 +1,287 @@
-import uuid
+import asyncio
 import hashlib
 import secrets
-from pathlib import Path
+import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 from fastapi import FastAPI, Depends, HTTPException, Header, UploadFile, File
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
-from sqlalchemy import select
 
 from app.config import settings
-from app.database import Base, engine, get_db
+from app.database import Base, engine, get_db, SessionLocal
 from app.models import Content, PublishJob
-from app.services.worker import run_dry_run, process_due_jobs
+from app.services.worker import process_due_jobs, run_dry_run
 
-app = FastAPI(title=settings.app_name, version="1.1.0")
+MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024
+ALLOWED_VIDEO_TYPES = {".mp4", ".mov", ".m4v", ".webm"}
+SCHEDULER_INTERVAL_SECONDS = 30
+_scheduler_task: asyncio.Task | None = None
 
-@app.on_event("startup")
-def startup():
-    Base.metadata.create_all(bind=engine)
-    Path(settings.storage_dir).mkdir(parents=True, exist_ok=True)
 
-def owner(token):
+def owner(token: str | None):
     if not settings.ais_owner_token:
-        raise HTTPException(503, "AIS_OWNER_TOKEN is not configured")
+        raise HTTPException(503, "AIS_OWNER_TOKEN is not configured in Railway")
     if not token or not secrets.compare_digest(token, settings.ais_owner_token):
         raise HTTPException(401, "Owner authorization required")
+
+
+async def dry_run_scheduler():
+    """Process due jobs in safe dry-run mode only. Never performs external publishing."""
+    while True:
+        await asyncio.sleep(SCHEDULER_INTERVAL_SECONDS)
+        if settings.publish_mode != "dry_run":
+            continue
+        db = SessionLocal()
+        try:
+            process_due_jobs(db, credentials_provider=None, limit=10)
+        except Exception:
+            db.rollback()
+        finally:
+            db.close()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global _scheduler_task
+    Path(settings.storage_dir).mkdir(parents=True, exist_ok=True)
+    Path(settings.youtube_oauth_token_file).parent.mkdir(parents=True, exist_ok=True)
+    Base.metadata.create_all(bind=engine)
+    _scheduler_task = asyncio.create_task(dry_run_scheduler())
+    try:
+        yield
+    finally:
+        if _scheduler_task:
+            _scheduler_task.cancel()
+            try:
+                await _scheduler_task
+            except asyncio.CancelledError:
+                pass
+
+
+app = FastAPI(title=settings.app_name, version="1.2.0", lifespan=lifespan)
+
 
 class Metadata(BaseModel):
     title: str = Field(min_length=1, max_length=100)
     description: str = Field(default="", max_length=5000)
     tags: list[str] = Field(default_factory=list, max_length=30)
 
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Title cannot be blank")
+        return value
+
+    @field_validator("tags")
+    @classmethod
+    def clean_tags(cls, values: list[str]) -> list[str]:
+        cleaned = [tag.strip()[:100] for tag in values if tag and tag.strip()]
+        if sum(len(tag) for tag in cleaned) > 500:
+            raise ValueError("Combined tag length exceeds 500 characters")
+        return cleaned
+
+
 class Schedule(BaseModel):
     scheduled_at: datetime | None = None
+
 
 @app.get("/", include_in_schema=False)
 def dashboard():
     return FileResponse("app/dashboard.html")
 
+
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "AIS AUTO"}
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        storage_ok = Path(settings.storage_dir).is_dir()
+        if not storage_ok:
+            raise RuntimeError("Storage directory unavailable")
+        return {"status": "ok", "service": "AIS AUTO", "database": "ok", "storage": "ok"}
+    except Exception:
+        raise HTTPException(503, "Service dependency check failed")
+
 
 @app.get("/api/status")
 def status():
-    return {"service":"AIS AUTO","platforms":["youtube"],"publish_mode":settings.publish_mode,
-            "auto_publish_enabled":settings.auto_publish_enabled,
-            "youtube_privacy_status":"private",
-            "live_upload_enabled":settings.publish_mode=="live" and settings.auto_publish_enabled,
-            "oauth_setup":"deferred","worker":"ready","drive_cleanup":False}
+    return {
+        "service": "AIS AUTO",
+        "platforms": ["youtube"],
+        "publish_mode": settings.publish_mode,
+        "auto_publish_enabled": settings.auto_publish_enabled,
+        "youtube_privacy_status": "private",
+        "live_upload_enabled": False,
+        "youtube_integration": "deferred_until_final_phase",
+        "scheduler": "active_dry_run_only",
+        "scheduler_interval_seconds": SCHEDULER_INTERVAL_SECONDS,
+        "owner_auth_configured": bool(settings.ais_owner_token),
+        "storage_dir_configured": bool(settings.storage_dir),
+        "drive_cleanup": False,
+    }
+
+
+@app.get("/api/content")
+def list_content(db: Session = Depends(get_db),
+                 x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    rows = db.scalars(select(Content).order_by(Content.created_at.desc()).limit(100)).all()
+    return [{
+        "id": row.id, "filename": row.original_filename, "size": row.file_size,
+        "title": row.title, "metadata_approved": row.metadata_approved,
+        "created_at": row.created_at,
+        "file_available": Path(row.media_path).is_file(),
+    } for row in rows]
+
 
 @app.post("/api/content")
 async def upload(file: UploadFile = File(...), db: Session = Depends(get_db),
                  x_ais_owner_token: str | None = Header(default=None)):
     owner(x_ais_owner_token)
-    suffix = Path(file.filename or "").suffix.lower()
-    if suffix not in {".mp4", ".mov", ".m4v", ".webm"}:
+    original_name = Path(file.filename or "upload").name
+    suffix = Path(original_name).suffix.lower()
+    if suffix not in ALLOWED_VIDEO_TYPES:
         raise HTTPException(400, "Unsupported video format")
     path = Path(settings.storage_dir) / (uuid.uuid4().hex + suffix)
     digest = hashlib.sha256()
     size = 0
     try:
-        with path.open("wb") as out:
+        with path.open("wb") as output:
             while chunk := await file.read(1024 * 1024):
                 size += len(chunk)
-                if size > 2 * 1024 * 1024 * 1024:
+                if size > MAX_UPLOAD_BYTES:
                     raise HTTPException(413, "Video exceeds 2 GB")
-                digest.update(chunk); out.write(chunk)
-        row = Content(original_filename=file.filename or path.name, media_path=str(path), file_size=size)
-        db.add(row); db.commit(); db.refresh(row)
+                digest.update(chunk)
+                output.write(chunk)
+        row = Content(original_filename=original_name, media_path=str(path), file_size=size)
+        db.add(row)
+        db.commit()
+        db.refresh(row)
     except Exception:
-        path.unlink(missing_ok=True); raise
+        db.rollback()
+        path.unlink(missing_ok=True)
+        raise
     finally:
         await file.close()
-    return {"id":row.id,"filename":row.original_filename,"size":size,
-            "sha256":digest.hexdigest(),"metadata_approved":False}
+    return {
+        "id": row.id, "filename": row.original_filename, "size": size,
+        "sha256": digest.hexdigest(), "metadata_approved": False,
+    }
+
+
+@app.delete("/api/content/{cid}")
+def delete_content(cid: str, db: Session = Depends(get_db),
+                   x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    row = db.get(Content, cid)
+    if not row:
+        raise HTTPException(404, "Content not found")
+    active = db.scalars(select(PublishJob).where(
+        PublishJob.content_id == cid,
+        PublishJob.status.in_(["queued", "processing"]),
+    )).first()
+    if active:
+        raise HTTPException(409, "Cancel or finish the active publishing job before deleting content")
+    media_path = Path(row.media_path)
+    db.query(PublishJob).filter(PublishJob.content_id == cid).delete(synchronize_session=False)
+    db.delete(row)
+    db.commit()
+    media_path.unlink(missing_ok=True)
+    return {"deleted": True, "id": cid, "file_removed": True}
+
 
 @app.put("/api/content/{cid}/metadata")
 def metadata(cid: str, body: Metadata, db: Session = Depends(get_db),
              x_ais_owner_token: str | None = Header(default=None)):
     owner(x_ais_owner_token)
-    row=db.get(Content,cid)
-    if not row: raise HTTPException(404,"Content not found")
-    row.title=body.title; row.description=body.description; row.tags=body.tags
-    row.metadata_approved=False
+    row = db.get(Content, cid)
+    if not row:
+        raise HTTPException(404, "Content not found")
+    row.title = body.title
+    row.description = body.description
+    row.tags = body.tags
+    row.metadata_approved = False
     db.commit()
-    return {"id":cid,"metadata_approved":False,"message":"Explicit approval is still required"}
+    return {"id": cid, "metadata_approved": False, "message": "Explicit approval is still required"}
+
 
 @app.post("/api/content/{cid}/approve")
 def approve(cid: str, db: Session = Depends(get_db),
             x_ais_owner_token: str | None = Header(default=None)):
     owner(x_ais_owner_token)
-    row=db.get(Content,cid)
-    if not row: raise HTTPException(404,"Content not found")
-    if not row.title.strip(): raise HTTPException(409,"Add a title first")
-    row.metadata_approved=True; db.commit()
-    return {"id":cid,"metadata_approved":True}
+    row = db.get(Content, cid)
+    if not row:
+        raise HTTPException(404, "Content not found")
+    if not row.title.strip():
+        raise HTTPException(409, "Add a title first")
+    row.metadata_approved = True
+    db.commit()
+    return {"id": cid, "metadata_approved": True}
+
 
 @app.post("/api/content/{cid}/schedule")
 def schedule(cid: str, body: Schedule, db: Session = Depends(get_db),
              x_ais_owner_token: str | None = Header(default=None)):
     owner(x_ais_owner_token)
-    row=db.get(Content,cid)
-    if not row: raise HTTPException(404,"Content not found")
-    if not row.metadata_approved: raise HTTPException(409,"Metadata approval required")
-    existing=db.scalars(select(PublishJob).where(PublishJob.content_id==cid,
-        PublishJob.status.in_(["queued","processing","published","dry_run"]))).first()
-    if existing: raise HTTPException(409,f"Content already has a {existing.status} publishing job")
-    when=body.scheduled_at or datetime.now(timezone.utc)
-    if when.tzinfo is None: when=when.replace(tzinfo=timezone.utc)
-    job=PublishJob(content_id=cid,platform="youtube",scheduled_at=when,status="queued",result_json={})
-    db.add(job); db.commit(); db.refresh(job)
-    return {"job_id":job.id,"status":job.status,"scheduled_at":when.isoformat(),"platform":"youtube"}
+    row = db.get(Content, cid)
+    if not row:
+        raise HTTPException(404, "Content not found")
+    if not row.metadata_approved:
+        raise HTTPException(409, "Metadata approval required")
+    if not Path(row.media_path).is_file():
+        raise HTTPException(409, "Source video is missing from storage")
+    existing = db.scalars(select(PublishJob).where(
+        PublishJob.content_id == cid,
+        PublishJob.status.in_(["queued", "processing", "published", "dry_run"]),
+    )).first()
+    if existing:
+        raise HTTPException(409, f"Content already has a {existing.status} publishing job")
+    when = body.scheduled_at or datetime.now(timezone.utc)
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    when = when.astimezone(timezone.utc)
+    if when < datetime.now(timezone.utc) and body.scheduled_at is not None:
+        raise HTTPException(422, "Schedule time must be in the future")
+    job = PublishJob(content_id=cid, platform="youtube", scheduled_at=when,
+                     status="queued", result_json={})
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    return {"job_id": job.id, "status": job.status, "scheduled_at": when.isoformat(), "platform": "youtube"}
+
 
 @app.get("/api/jobs")
 def jobs(db: Session = Depends(get_db)):
-    return [{"id":j.id,"content_id":j.content_id,"platform":j.platform,"scheduled_at":j.scheduled_at,
-             "status":j.status,"result":j.result_json} for j in
-            db.scalars(select(PublishJob).order_by(PublishJob.created_at.desc()).limit(100)).all()]
+    rows = db.scalars(select(PublishJob).order_by(PublishJob.created_at.desc()).limit(100)).all()
+    return [{
+        "id": j.id, "content_id": j.content_id, "platform": j.platform,
+        "scheduled_at": j.scheduled_at, "status": j.status, "result": j.result_json,
+    } for j in rows]
+
 
 @app.post("/api/jobs/{jid}/dry-run")
 def dryrun(jid: str, db: Session = Depends(get_db),
            x_ais_owner_token: str | None = Header(default=None)):
     owner(x_ais_owner_token)
-    try: return run_dry_run(db,jid)
-    except LookupError as exc: raise HTTPException(404,str(exc))
-    except RuntimeError as exc: raise HTTPException(409,str(exc))
+    try:
+        return run_dry_run(db, jid)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc))
+
 
 @app.post("/api/worker/run")
 def worker_run(db: Session = Depends(get_db),
                x_ais_owner_token: str | None = Header(default=None)):
     owner(x_ais_owner_token)
-    if settings.publish_mode == "live":
-        raise HTTPException(409,"Live worker execution is locked until the deferred YouTube OAuth setup is completed")
+    if settings.publish_mode != "dry_run":
+        raise HTTPException(409, "Worker is locked outside dry-run until the final YouTube integration phase")
     return process_due_jobs(db, credentials_provider=None, limit=20)
