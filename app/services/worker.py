@@ -6,7 +6,6 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 from app.models import Content, PublishJob
 from app.config import settings
-from app.services.youtube_publisher import upload_video
 
 def _now():
     return datetime.now(timezone.utc)
@@ -49,7 +48,7 @@ def process_due_jobs(db: Session, credentials_provider=None, limit: int = 5) -> 
         elif not Path(content.media_path).is_file():
             job.status = "failed"
             job.result_json = {"reason": "media_file_missing"}
-        elif settings.publish_mode != "live":
+        elif settings.publish_mode == "dry_run":
             job.status = "dry_run"
             job.result_json = {
                 "mode": "dry_run", "upload_performed": False,
@@ -57,21 +56,10 @@ def process_due_jobs(db: Session, credentials_provider=None, limit: int = 5) -> 
                 "title_present": bool(content.title.strip()),
                 "metadata_approved": content.metadata_approved,
             }
-        elif not credentials_provider:
-            job.status = "blocked_oauth"
-            job.result_json = {"reason": "youtube_credentials_provider_not_configured"}
         else:
-            try:
-                credentials = credentials_provider()
-                result = upload_video(content, credentials)
-                job.status = "published"
-                job.result_json = {"upload_performed": True, "youtube_video_id": result["id"],
-                                   "url": result["url"], "published_at": _now().isoformat()}
-            except Exception as exc:
-                # Never blindly retry an upload whose remote outcome may be ambiguous.
-                status = getattr(exc, "publish_status", None)
-                job.status = "queued" if status == "retryable" else "review_required"
-                job.result_json = {"reason": str(exc)[:500], "retry_class": status or "ambiguous"}
+            # Live publishing intentionally remains unavailable until the final YouTube phase.
+            job.status = "blocked"
+            job.result_json = {"reason": "live_publishing_deferred_to_final_youtube_phase"}
         db.commit()
         processed.append({"job_id": jid, "status": job.status})
     return {"processed": processed, "count": len(processed), "mode": settings.publish_mode}
