@@ -99,6 +99,21 @@ label{font-size:10px;margin-top:8px}
   .span3{grid-column:span 12}
 }
 
+
+/* Autopilot workspace: six compact, independently collapsible panels */
+.auto-panel{padding:0!important;overflow:hidden}
+.auto-panel>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:17px 19px;cursor:pointer;user-select:none}
+.auto-panel>summary::-webkit-details-marker{display:none}
+.auto-panel>summary:after{content:"＋";font-size:20px;color:var(--accent);margin-left:8px}
+.auto-panel[open]>summary:after{content:"−"}
+.auto-panel>summary span:first-child{display:grid;gap:5px}
+.auto-panel>summary b{font-size:13px;letter-spacing:.2px;color:var(--text)}
+.auto-panel>summary small{font-size:10px;color:var(--muted);font-weight:400}
+.auto-panel>summary .pill{margin-left:auto}
+.auto-panel-body{padding:0 19px 18px;border-top:1px solid var(--line)}
+.auto-panel-body .setting-line:first-child{margin-top:7px}
+@media(max-width:600px){.auto-panel>summary{padding:14px 12px;gap:8px}.auto-panel>summary b{font-size:12px}.auto-panel>summary small{font-size:9px}.auto-panel-body{padding:0 12px 14px}.auto-panel>summary .pill{display:none}}
+
 </style></head>
 <body><div class="ambient" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><div class="orb three"></div></div><div class="cursor-glow" aria-hidden="true"></div><div class="shell">
 <aside class="sidebar"><div class="brand">AIT</div><div class="brand-sub">AAYAM INTELLIGENCE<br>TECHNOLOGIES</div>
@@ -113,14 +128,37 @@ label{font-size:10px;margin-top:8px}
 <div class="card span7"><div class="row"><h2>Publishing pipeline</h2><span class="pill">YOUTUBE ONLY</span></div><p class="muted">Upload → Metadata → Owner approval → Schedule → Publish</p><div class="bar"><i></i></div><div class="notice">Safety lock active: this workspace starts in dry-run mode. Live publishing is not enabled.</div></div>
 <div class="card span5"><h2>System status</h2><div class="setting-line row"><span class="muted">API service</span><span class="pill" id="apiState">Checking</span></div><div class="setting-line row"><span class="muted">YouTube OAuth</span><span class="pill">Not connected</span></div><div class="setting-line row"><span class="muted">Owner access</span><span class="pill" id="ownerState">Not configured</span></div><div class="setting-line row"><span class="muted">AutoClip modules</span><span class="pill">Excluded</span></div></div>
 <div class="card span12"><div class="row"><h2>Recent publishing activity</h2><button class="btn secondary" onclick="loadJobs()">Refresh</button></div><div id="recent" class="empty">No publishing activity yet.</div></div></div></section>
-<section class="section" id="autopilot"><div class="grid">
-<div class="card span12"><div class="row"><div><h2>Autopilot Control Center</h2><p class="note">Automated queue monitoring and scheduled dry-run processing. External publishing remains locked until the final YouTube phase.</p></div><span class="pill" id="autoSafety">SAFE MODE</span></div></div>
+<section class="section" id="autopilot">
+<div class="grid">
+<div class="card span12"><div class="row"><div><h2>Autopilot Control Center</h2><p class="note">Six focused workspaces. Expand only the area you need; all existing publishing safeguards remain active.</p></div><span class="pill" id="autoSafety">SAFE MODE</span></div><div class="grid" style="margin-top:12px">
 <div class="card span4"><h3>Autopilot state</h3><div class="metric" id="autoState">OFF</div><div class="muted">Automatic live publishing disabled</div></div>
 <div class="card span4"><h3>Scheduler</h3><div class="metric" id="schedulerState">—</div><div class="muted" id="schedulerDetail">Checking runtime</div></div>
 <div class="card span4"><h3>Publishing mode</h3><div class="metric" id="autoMode">DRY RUN</div><div class="muted">No external upload action</div></div>
-<div class="card span7"><h2>Automation workflow</h2><div class="setting-line row"><span>1. Content upload & library scan</span><b>Available</b></div><div class="setting-line row"><span>2. Metadata validation</span><b>Available</b></div><div class="setting-line row"><span>3. Owner approval gate</span><b>Required</b></div><div class="setting-line row"><span>4. Scheduled queue monitor</span><b>Active</b></div><div class="setting-line row"><span>5. Dry-run processing</span><b>Available</b></div><div class="setting-line row"><span>6. YouTube live publishing</span><b>Deferred</b></div></div>
-<div class="card span5"><h2>Autopilot actions</h2><p class="note">Use the owner token entered under Manual Publishing. These actions only inspect and validate approved jobs; they cannot upload to YouTube.</p><button class="btn" onclick="runWorker()">Run safe dry-run cycle</button> <button class="btn secondary" onclick="loadAutopilot()">Refresh status</button><div id="autoMsg" class="toast"></div><div class="notice">Safety lock: AUTO_PUBLISH_ENABLED=false. PUBLISH_MODE=dry_run. Live upload and channel connection are intentionally deferred.</div></div>
-<div class="card span12"><div class="row"><h2>Automation activity</h2><button class="btn secondary" onclick="loadJobs()">Refresh activity</button></div><div id="autoActivity" class="empty">Loading activity…</div></div>
+</div></div>
+
+<details class="card span12 auto-panel"><summary><span><b>01 · Automation Overview</b><small>Workflow status and safety summary</small></span><span class="pill">STATUS</span></summary><div class="auto-panel-body">
+<div class="setting-line row"><span>Content upload & library scan</span><b>Available</b></div><div class="setting-line row"><span>Metadata validation</span><b>Available</b></div><div class="setting-line row"><span>Owner approval gate</span><b>Required</b></div><div class="setting-line row"><span>Scheduled queue monitor</span><b>Active</b></div><div class="setting-line row"><span>Dry-run processing</span><b>Available</b></div><div class="setting-line row"><span>YouTube live publishing</span><b>Locked</b></div>
+</div></details>
+
+<details class="card span12 auto-panel"><summary><span><b>02 · Content & Library</b><small>Uploaded source videos and stored content</small></span><span class="pill">CONTENT</span></summary><div class="auto-panel-body">
+<p class="note">Review uploaded videos, storage availability, and source-file status in the Content Library.</p><button class="btn secondary" onclick="switchSection('library',document.querySelector('[data-tab=library]'))">Open Content Library</button>
+</div></details>
+
+<details class="card span12 auto-panel"><summary><span><b>03 · Metadata & Approval</b><small>Prepare metadata and require explicit owner approval</small></span><span class="pill">REVIEW</span></summary><div class="auto-panel-body">
+<p class="note">Add or edit the title, description, and tags. Approval remains a separate owner-controlled step before scheduling.</p><button class="btn secondary" onclick="switchSection('manual',document.querySelector('[data-tab=manual]'))">Open Metadata & Approval</button>
+</div></details>
+
+<details class="card span12 auto-panel"><summary><span><b>04 · Scheduler & Queue</b><small>Scheduled jobs and processing status</small></span><span class="pill">QUEUE</span></summary><div class="auto-panel-body">
+<p class="note">Inspect queued and scheduled publishing jobs. Processing remains restricted to safe dry-run mode.</p><button class="btn secondary" onclick="loadJobs();switchSection('queue',document.querySelector('[data-tab=queue]'))">Open Publishing Queue</button>
+</div></details>
+
+<details class="card span12 auto-panel"><summary><span><b>05 · Publishing Control</b><small>Manual safe actions and publishing safety lock</small></span><span class="pill">CONTROL</span></summary><div class="auto-panel-body">
+<p class="note">Use the owner token entered under Manual Publishing. This action only processes approved jobs in dry-run mode and cannot upload to YouTube.</p><button class="btn" onclick="runWorker()">Run safe dry-run cycle</button> <button class="btn secondary" onclick="loadAutopilot()">Refresh status</button><div id="autoMsg" class="toast"></div><div class="notice">Safety lock active: AUTO_PUBLISH_ENABLED=false · PUBLISH_MODE=dry_run · Live publishing disabled.</div>
+</div></details>
+
+<details class="card span12 auto-panel"><summary><span><b>06 · Automation Activity & Logs</b><small>Recent job activity and execution outcomes</small></span><span class="pill">ACTIVITY</span></summary><div class="auto-panel-body">
+<div class="row"><p class="note">Recent publishing and dry-run activity.</p><button class="btn secondary" onclick="loadJobs()">Refresh activity</button></div><div id="autoActivity" class="empty">Loading activity…</div>
+</div></details>
 </div></section>\n<section class="section" id="manual"><div class="grid"><div class="card span7"><h2>Upload a video</h2><p class="note">Upload a source video, add YouTube metadata, then approve it before scheduling. Maximum file size: 2 GB.</p><label>Video file</label><input type="file" id="video" accept=".mp4,.mov,.m4v,.webm"><label>Owner API token</label><input id="token" type="password" autocomplete="off" placeholder="Enter the configured AIS_OWNER_TOKEN"><button class="btn" onclick="uploadVideo()">Upload video</button><div id="uploadMsg" class="toast"></div><div class="notice">The owner token is not currently configured in Railway. Upload and approval actions remain protected until that server secret is configured.</div></div>
 <div class="card span5"><h2>Metadata & scheduling</h2><label>Content ID</label><input id="contentId" placeholder="Generated after upload"><label>YouTube title</label><input id="title" maxlength="100" placeholder="Video title"><label>Description</label><textarea id="description" rows="4" placeholder="Video description"></textarea><label>Tags (comma separated)</label><input id="tags" placeholder="tag1, tag2"><button class="btn secondary" onclick="saveMetadata()">Save metadata</button> <button class="btn secondary" onclick="approve()">Approve metadata</button><label>Schedule time (optional)</label><input id="scheduleAt" type="datetime-local"><button class="btn" onclick="schedule()">Add to queue</button><div id="metaMsg" class="toast"></div></div></div></section>
 <section class="section" id="queue"><div class="card"><div class="row"><h2>Publishing queue</h2><div class="row"><button class="btn secondary" onclick="loadJobs()">Refresh queue</button><button class="btn" onclick="runWorker()">Run dry-run worker</button></div></div><div id="jobs"><div class="empty">Loading jobs…</div></div><div id="workerMsg" class="toast"></div></div></section>
