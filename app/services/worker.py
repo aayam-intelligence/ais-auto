@@ -124,6 +124,8 @@ def run_dry_run(db: Session, job_id: str) -> dict:
         raise RuntimeError("Approved metadata required")
     if not Path(content.media_path).is_file():
         raise RuntimeError("Media file is missing")
+    if not _due(job, _now()):
+        raise RuntimeError("Scheduled time has not arrived yet")
     job.status = "processing"
     db.commit()
     started = perf_counter()
