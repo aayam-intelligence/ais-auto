@@ -267,6 +267,20 @@ def jobs(db: Session = Depends(get_db)):
     } for j in rows]
 
 
+@app.delete("/api/jobs/{jid}")
+def delete_queued_job(jid: str, db: Session = Depends(get_db),
+                      x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    job = db.get(PublishJob, jid)
+    if not job:
+        raise HTTPException(404, "Job not found")
+    if job.status != "queued":
+        raise HTTPException(409, "Only queued jobs can be removed")
+    db.delete(job)
+    db.commit()
+    return {"deleted": True, "job_id": jid, "content_kept": True}
+
+
 @app.post("/api/jobs/{jid}/dry-run")
 def dryrun(jid: str, db: Session = Depends(get_db),
            x_ais_owner_token: str | None = Header(default=None)):
