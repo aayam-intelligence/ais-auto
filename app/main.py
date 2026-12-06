@@ -262,7 +262,8 @@ def jobs(db: Session = Depends(get_db)):
     rows = db.scalars(select(PublishJob).order_by(PublishJob.created_at.desc()).limit(100)).all()
     return [{
         "id": j.id, "content_id": j.content_id, "platform": j.platform,
-        "scheduled_at": j.scheduled_at, "status": j.status, "result": j.result_json,
+        "scheduled_at": j.scheduled_at, "status": j.status, "result": j.result_json or {},
+        "created_at": j.created_at,
     } for j in rows]
 
 
