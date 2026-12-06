@@ -34,7 +34,10 @@ async def dry_run_scheduler():
     """Process due jobs in safe dry-run mode only. Never performs external publishing."""
     while True:
         await asyncio.sleep(SCHEDULER_INTERVAL_SECONDS)
-        if settings.publish_mode != "dry_run":
+        # Autopilot is explicitly disabled in this release. The background
+        # scheduler must stay idle; due jobs run only after an owner presses
+        # Start Process or Run dry-run in the dashboard.
+        if settings.publish_mode != "dry_run" or not settings.auto_publish_enabled:
             continue
         db = SessionLocal()
         try:
@@ -120,7 +123,7 @@ def status():
         "youtube_privacy_status": "private",
         "live_upload_enabled": False,
         "youtube_integration": "deferred_until_final_phase",
-        "scheduler": "active_dry_run_only",
+        "scheduler": "manual_dry_run_only" if not settings.auto_publish_enabled else "active_dry_run_only",
         "scheduler_interval_seconds": SCHEDULER_INTERVAL_SECONDS,
         "owner_auth_configured": bool(settings.ais_owner_token),
         "storage_dir_configured": bool(settings.storage_dir),
@@ -205,6 +208,12 @@ def metadata(cid: str, body: Metadata, db: Session = Depends(get_db),
     row = db.get(Content, cid)
     if not row:
         raise HTTPException(404, "Content not found")
+    active_job = db.scalars(select(PublishJob).where(
+        PublishJob.content_id == cid,
+        PublishJob.status.in_(["queued", "processing"]),
+    )).first()
+    if active_job:
+        raise HTTPException(409, "Remove the queued job before editing metadata")
     row.title = body.title
     row.description = body.description
     row.tags = body.tags
