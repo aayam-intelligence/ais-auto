@@ -88,8 +88,10 @@ def process_due_jobs(db: Session, credentials_provider=None, limit: int = 5) -> 
     """Claim due jobs atomically. This worker is restricted to safe dry-run validation."""
     now = _now()
     ids = list(db.scalars(
-        select(PublishJob.id).where(PublishJob.status == "queued")
-        .order_by(PublishJob.scheduled_at.asc(), PublishJob.created_at.asc()).limit(limit)
+        select(PublishJob.id).where(
+            PublishJob.status == "queued",
+            (PublishJob.scheduled_at.is_(None)) | (PublishJob.scheduled_at <= now),
+        ).order_by(PublishJob.scheduled_at.asc(), PublishJob.created_at.asc()).limit(limit)
     ).all())
     processed = []
     for jid in ids:
