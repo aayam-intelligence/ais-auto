@@ -135,7 +135,8 @@ def list_content(db: Session = Depends(get_db),
     rows = db.scalars(select(Content).order_by(Content.created_at.desc()).limit(100)).all()
     return [{
         "id": row.id, "filename": row.original_filename, "size": row.file_size,
-        "title": row.title, "metadata_approved": row.metadata_approved,
+        "title": row.title, "description": row.description, "tags": row.tags or [],
+        "metadata_approved": row.metadata_approved,
         "created_at": row.created_at,
         "file_available": Path(row.media_path).is_file(),
     } for row in rows]
