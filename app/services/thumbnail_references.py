@@ -53,58 +53,53 @@ def _select_moments(analysis: dict) -> list[dict]:
             continue
         low = event.lower()
         reaction_words = ("laugh", "laughed", "joke", "react", "reaction", "surprise",
-                          "shocked", "shock", "scream", "screams", "funny", "hilarious",
-                          "smile", "confused", "excited", " streamer", "streamer")
+                          "shocked", "shock", "scream", "funny", "hilarious", "smile",
+                          "confused", "excited", "streamer")
         action_words = ("secret", "stash", "reveal", "opens", "finds", "discovers",
                         "steal", "takes", "escape", "chase", "crash", "fight", "mission",
                         "club", "drive", "arrives", "unexpected", "turns", "leaves",
                         "surprise", "action", "important")
-        reaction_score = sum(2 for word in reaction_words if word in low)
-        action_score = sum(2 for word in action_words if word in low)
         candidates.append({
             "seconds": seconds, "time": _stamp(seconds), "event": event,
-            "reaction_score": reaction_score, "action_score": action_score,
+            "reaction_score": sum(2 for word in reaction_words if word in low),
+            "action_score": sum(2 for word in action_words if word in low),
             "index": index,
         })
-    if not candidates:
-        raise RuntimeError("Story Intelligence did not return usable timestamps. Re-run Story Intelligence before preparing screenshots.")
+    if len(candidates) < 2:
+        raise RuntimeError("Story Intelligence needs at least two timestamped story beats to prepare reference screenshots.")
 
-    def choose(pool: list[dict], fallback: list[dict]) -> list[dict]:
-        ordered = sorted(pool or fallback, key=lambda item: (item["reaction_score"] + item["action_score"], -item["index"]), reverse=True)
-        selected = []
-        for item in ordered:
-            if all(abs(item["seconds"] - prev["seconds"]) >= 2.0 for prev in selected):
-                selected.append(item)
-            if len(selected) == 2:
+    def pick(pool: list[dict], excluded: list[float], count: int) -> list[dict]:
+        chosen = []
+        for item in pool:
+            if all(abs(item["seconds"] - value) >= 1.5 for value in excluded + [x["seconds"] for x in chosen]):
+                chosen.append(item)
+            if len(chosen) == count:
                 break
-        if len(selected) < 2:
-            for item in sorted(candidates, key=lambda x: x["seconds"]):
-                if all(abs(item["seconds"] - prev["seconds"]) >= 2.0 for prev in selected):
-                    selected.append(item)
-                if len(selected) == 2:
-                    break
-        return selected
+        return chosen
 
-    webcam_pool = sorted(candidates, key=lambda x: (x["reaction_score"], -x["index"]), reverse=True)
-    action_pool = sorted(candidates, key=lambda x: (x["action_score"], x["reaction_score"], -x["index"]), reverse=True)
-    webcam = choose([x for x in webcam_pool if x["reaction_score"] > 0], webcam_pool)
-    action = choose([x for x in action_pool if x["action_score"] > 0], action_pool)
-    # Keep the four screenshot timestamps distinct when the story timeline allows it.
-    used = [x["seconds"] for x in webcam]
-    for item in action:
-        if any(abs(item["seconds"] - value) < 2 for value in used):
-            replacement = next((x for x in action_pool if all(abs(x["seconds"] - value) >= 2 for value in used)), None)
-            if replacement:
-                item = replacement
-        if all(abs(item["seconds"] - value) >= 2 for value in used):
-            used.append(item["seconds"])
+    ordered_reactions = sorted(candidates, key=lambda x: (x["reaction_score"], -x["index"]), reverse=True)
+    webcam = pick([x for x in ordered_reactions if x["reaction_score"] > 0] or ordered_reactions, [], 2)
+    if len(webcam) < 2:
+        webcam = pick(sorted(candidates, key=lambda x: x["seconds"]), [], 2)
+
+    ordered_actions = sorted(candidates, key=lambda x: (x["action_score"], x["reaction_score"], -x["index"]), reverse=True)
+    moments = pick([x for x in ordered_actions if x["action_score"] > 0] or ordered_actions,
+                   [x["seconds"] for x in webcam], 2)
+    if len(moments) < 2:
+        moments = pick(sorted(candidates, key=lambda x: (x["action_score"], x["seconds"]), reverse=True),
+                       [x["seconds"] for x in webcam], 2)
+    if len(moments) < 2:
+        remaining = pick(sorted(candidates, key=lambda x: x["seconds"]),
+                         [x["seconds"] for x in webcam] + [x["seconds"] for x in moments], 2 - len(moments))
+        moments.extend(remaining)
+    if len(webcam) < 2 or len(moments) < 2:
+        raise RuntimeError("The story timeline does not contain four distinct screenshot moments. Add more Story Beats or re-run Story Intelligence.")
     return [
         {"kind": "webcam", **webcam[0]},
         {"kind": "webcam", **webcam[1]},
-        {"kind": "moment", **action[0]},
-        {"kind": "moment", **action[1]},
+        {"kind": "moment", **moments[0]},
+        {"kind": "moment", **moments[1]},
     ]
-
 
 def _extract_four_frames(asset, moments: list[dict], output_dir: Path) -> list[Path]:
     credentials = get_credentials()
