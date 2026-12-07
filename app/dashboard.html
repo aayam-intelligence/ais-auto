@@ -56,49 +56,72 @@ async function loadStoryWorkspace(){
 }
 
 let thumbnailPollTimer=null;
+const thumbnailPromptMap={};
 async function renderThumbnailResults(rows){
  const host=$('thumbnailResults');
- if(!rows.length){host.innerHTML='<div class="thumbnail-empty">Completed Story Intelligence metadata will be used to create the actual thumbnail image here.</div>';return}
+ if(!rows.length){host.innerHTML='<div class="thumbnail-empty">Completed Story Intelligence videos will appear here for four reference screenshots.</div>';return}
  host.innerHTML=rows.map(row=>{
-  if(row.status==='completed'&&row.id){
-   return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(row.completed_at?fmtTime(row.completed_at):'Ready')+'</span></div><img class="thumbnail-result-image" data-thumbnail-id="'+storyEsc(row.id)+'" alt="Generated thumbnail for '+storyEsc(row.filename)+'" loading="lazy"><div class="thumbnail-result-meta"><span>'+storyEsc(row.model||'Nano Banana')+'</span><span>16:9 · generated image</span></div></article>';
-  }
-  if(row.status==='failed')return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>FAILED</span></div><p class="thumbnail-result-error">'+storyEsc(row.error||'Thumbnail generation failed.')+'</p></article>';
-  if(row.status==='queued'||row.status==='running')return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(row.status.toUpperCase())+'</span></div><div class="thumbnail-empty">Nano Banana is preparing the thumbnail…</div></article>';
-  return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>READY TO GENERATE</span></div></article>';
+  const state=row.status||'waiting';
+  if(state==='waiting')return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>WAITING FOR PREPARATION</span></div><div class="thumbnail-review-status">Four reference screenshots are ready to be prepared from this completed video.</div></article>';
+  if(state==='queued'||state==='running')return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(state.toUpperCase())+'</span></div><div class="thumbnail-empty">Extracting the two streamer webcam references and two best video moments…</div></article>';
+  if(state==='failed')return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>FAILED</span></div><p class="thumbnail-result-error">'+storyEsc(row.error||'Screenshot preparation failed.')+'</p></article>';
+  const images=row.images||[];
+  const cards=images.map(img=>{
+   const key=row.id+'-'+img.index;thumbnailPromptMap[key]=img.design_prompt||'';
+   return '<article class="thumbnail-reference"><h4>'+storyEsc(img.label)+' · '+storyEsc(img.time)+'</h4><img class="thumbnail-reference-image" data-reference-id="'+storyEsc(row.id)+'" data-reference-index="'+img.index+'" alt="'+storyEsc(img.label)+'" loading="lazy"><p>'+storyEsc(img.description||'')+'</p><div class="thumbnail-reference-actions"><button class="btn secondary" type="button" onclick="downloadThumbnailReference(\''+storyEsc(row.id)+'\','+img.index+',\''+storyEsc(row.filename)+'-reference-'+(img.index+1)+'.jpg\')">Download Image</button><button class="btn secondary" type="button" onclick="copyThumbnailPrompt(\''+storyEsc(key)+'\')">Copy Design Prompt</button></div><details class="thumbnail-prompt"><summary>View Design Description / Prompt</summary><pre>'+storyEsc(img.design_prompt||'')+'</pre></details></article>';
+  }).join('');
+  const finalPreview=row.has_final_image?'<img class="thumbnail-final-preview" data-final-review-id="'+storyEsc(row.id)+'" alt="Your uploaded final thumbnail preview">':'';
+  const approval=row.status==='approved'
+   ?'<div class="thumbnail-review-status" style="color:var(--good)">✓ Approved · Ready for the future Publishing Department. Nothing has been published.</div>'
+   :'<div class="thumbnail-final-upload"><label for="finalThumbnailUpload-'+storyEsc(row.id)+'">Upload your finished thumbnail from your external design tool</label><input type="file" id="finalThumbnailUpload-'+storyEsc(row.id)+'" accept="image/png,image/jpeg,image/webp"><div class="thumbnail-final-actions"><button class="btn secondary" type="button" onclick="uploadFinalThumbnail(\''+storyEsc(row.id)+'\')">Upload Final Thumbnail</button><button class="btn" type="button" onclick="approveThumbnailReview(\''+storyEsc(row.id)+'\')" '+(row.has_final_image?'':'disabled')+'>Approve & Send to Publishing</button></div><div class="thumbnail-review-status" id="thumbnailUploadStatus-'+storyEsc(row.id)+'">'+(row.has_final_image?'Final thumbnail uploaded. Review it, then approve.':'Approval unlocks after you upload your final thumbnail.')+'</div>'+finalPreview+'</div>';
+  return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(state.toUpperCase())+'</span></div><div class="thumbnail-review-status">4 real screenshots · two webcam references + two best moments</div><div class="thumbnail-reference-grid">'+cards+'</div>'+approval+'</article>';
  }).join('');
  const headers=driveAuth();
- for(const img of host.querySelectorAll('img[data-thumbnail-id]')){
-  try{
-   const response=await fetch('/api/thumbnail/'+encodeURIComponent(img.dataset.thumbnailId)+'/image',{headers});
-   if(!response.ok)throw new Error('Image request failed ('+response.status+')');
-   const blob=await response.blob();
-   img.src=URL.createObjectURL(blob);
-  }catch(error){img.alt='Thumbnail preview unavailable: '+error.message}
+ for(const img of host.querySelectorAll('img[data-reference-id]')){
+  try{const response=await fetch('/api/thumbnail/'+encodeURIComponent(img.dataset.referenceId)+'/image/'+img.dataset.referenceIndex,{headers});if(!response.ok)throw new Error('Image request failed ('+response.status+')');img.src=URL.createObjectURL(await response.blob())}
+  catch(error){img.alt='Screenshot unavailable: '+error.message}
+ }
+ for(const img of host.querySelectorAll('img[data-final-review-id]')){
+  try{const response=await fetch('/api/thumbnail/'+encodeURIComponent(img.dataset.finalReviewId)+'/final-image',{headers});if(!response.ok)throw new Error('Preview unavailable');img.src=URL.createObjectURL(await response.blob())}
+  catch(error){img.alt=error.message}
  }
 }
 async function loadThumbnailWorkspace(){
  try{
   const headers=driveAuth(),pair=await Promise.all([api('/api/thumbnail/status',{headers}),api('/api/thumbnail/results',{headers})]),s=pair[0],rows=pair[1];
-  $('thumbnailQueueCount').textContent=s.queue??0;$('thumbnailRunningCount').textContent=s.running??0;$('thumbnailCompletedCount').textContent=s.completed??0;$('thumbnailFailedCount').textContent=s.failed??0;
-  $('thumbnailStudioState').textContent=s.configured?'NANO BANANA READY':'API KEY REQUIRED';
-  $('thumbnailStudioMessage').textContent=s.running?'Nano Banana is generating one thumbnail.':s.queue?s.queue+' thumbnail(s) ready for generation.':s.failed?s.failed+' thumbnail(s) failed. Tap Retry / Generate.':s.completed?'Thumbnail generation complete.':'Waiting for Story Intelligence results.';
-  $('thumbnailStudioSetup').textContent=(s.model||'gemini-3.1-flash-image')+' · 16:9 · '+(s.resolution||'2K')+' · single-worker · manual start';
-  $('thumbnailRunBtn').disabled=!s.configured||(!s.queue&&!s.failed&&!s.running);
-  $('thumbnailRunBtn').textContent=s.running?'Generating…':(s.failed?'Retry Failed / Generate':'Generate Thumbnail');
-  $('thumbnailResultCount').textContent=(s.completed||0)+' images · '+(s.failed||0)+' failed';
+  $('thumbnailQueueCount').textContent=s.queue??0;$('thumbnailRunningCount').textContent=s.running??0;$('thumbnailCompletedCount').textContent=s.ready??0;$('thumbnailFailedCount').textContent=s.failed??0;$('thumbnailApprovedCount').textContent=s.approved??0;
+  $('thumbnailStudioState').textContent='MANUAL REVIEW MODE';
+  $('thumbnailStudioMessage').textContent=s.running?'Preparing four screenshots for one video.':s.queue?s.queue+' video(s) ready for screenshot preparation.':s.ready?'Review the four screenshots, create your thumbnail externally, then upload and approve it.':s.approved?'Approved thumbnails are marked ready for the future Publishing Department.':'Waiting for completed Story Intelligence videos.';
+  $('thumbnailStudioSetup').textContent='No Nano Banana · no AI image generation · original video streamed directly to FFmpeg · only 4 stills saved · manual final approval';
+  $('thumbnailRunBtn').disabled=!(s.queue||s.failed);
+  $('thumbnailRunBtn').textContent=s.failed?'Retry Failed / Prepare Screenshots':'Prepare 4 Screenshots';
+  $('thumbnailResultCount').textContent=(s.ready||0)+' ready · '+(s.approved||0)+' approved · '+(s.failed||0)+' failed';
   await renderThumbnailResults(rows);
   if(thumbnailPollTimer){clearInterval(thumbnailPollTimer);thumbnailPollTimer=null}
-  if(s.running||s.queue)thumbnailPollTimer=setInterval(loadThumbnailWorkspace,6000);
+  if(s.running||s.queue)thumbnailPollTimer=setInterval(loadThumbnailWorkspace,7000);
  }catch(e){$('thumbnailStudioState').textContent='CHECK CONNECTION';$('thumbnailStudioMessage').textContent=e.message;$('thumbnailRunBtn').disabled=true}
 }
-async function startThumbnailGeneration(){
- try{
-  $('thumbnailRunBtn').disabled=true;$('thumbnailRunBtn').textContent='Starting…';
-  const r=await api('/api/thumbnail/generate',{method:'POST',headers:driveAuth()});
-  $('thumbnailStudioMessage').textContent=r.message||'Thumbnail generation queued.';
-  await loadThumbnailWorkspace();
- }catch(e){$('thumbnailStudioMessage').textContent=e.message;$('thumbnailRunBtn').disabled=false}
+async function startThumbnailPreparation(){
+ try{$('thumbnailRunBtn').disabled=true;$('thumbnailRunBtn').textContent='Preparing…';const r=await api('/api/thumbnail/prepare',{method:'POST',headers:driveAuth()});$('thumbnailStudioMessage').textContent=r.message||'Screenshot preparation queued.';await loadThumbnailWorkspace()}
+ catch(e){$('thumbnailStudioMessage').textContent=e.message;$('thumbnailRunBtn').disabled=false}
+}
+async function downloadThumbnailReference(reviewId,index,filename){
+ try{const response=await fetch('/api/thumbnail/'+encodeURIComponent(reviewId)+'/image/'+index,{headers:driveAuth()});if(!response.ok)throw new Error('Download failed ('+response.status+')');const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+ catch(e){alert(e.message)}
+}
+async function copyThumbnailPrompt(key){
+ try{await navigator.clipboard.writeText(thumbnailPromptMap[key]||'');$('thumbnailStudioMessage').textContent='Design prompt copied. Paste it into your preferred thumbnail design tool.'}
+ catch(e){alert('Clipboard permission was not available. Open View Design Description / Prompt and copy the text manually.')}
+}
+async function uploadFinalThumbnail(reviewId){
+ const input=$('finalThumbnailUpload-'+reviewId),status=$('thumbnailUploadStatus-'+reviewId),file=input&&input.files&&input.files[0];
+ if(!file){status.textContent='Choose your completed PNG, JPEG or WebP thumbnail first.';return}
+ try{status.textContent='Uploading final thumbnail…';const form=new FormData();form.append('file',file);const response=await fetch('/api/thumbnail/'+encodeURIComponent(reviewId)+'/final-image',{method:'POST',headers:driveAuth(),body:form});const data=await response.json();if(!response.ok)throw new Error(data.detail||'Upload failed');status.textContent=data.message||'Final thumbnail uploaded.';await loadThumbnailWorkspace()}
+ catch(e){status.textContent=e.message}
+}
+async function approveThumbnailReview(reviewId){
+ try{const response=await fetch('/api/thumbnail/'+encodeURIComponent(reviewId)+'/approve',{method:'POST',headers:driveAuth()});const data=await response.json();if(!response.ok)throw new Error(data.detail||'Approval failed');$('thumbnailStudioMessage').textContent=data.message||'Thumbnail approved.';await loadThumbnailWorkspace()}
+ catch(e){$('thumbnailStudioMessage').textContent=e.message}
 }
 
 async function startStoryQueue(){
@@ -628,14 +651,16 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 @media(max-width:620px){.story-intel-card{padding:14px 13px;border-radius:18px}.story-intel-brand{gap:9px}.story-intel-mark{width:38px;height:38px;flex-basis:38px}.story-intel-brand h2{font-size:17px}.story-intel-brand p{font-size:9px}.story-intel-eyebrow{font-size:7px}.story-intel-state{font-size:8px;padding:6px 8px}.story-intel-metrics{gap:6px;margin-top:12px}.story-intel-metrics>div{padding:9px 3px}.story-intel-metrics b{font-size:19px}.story-intel-metrics span{font-size:8px}.story-intel-footer{align-items:flex-start;flex-direction:column}.story-intel-actions{width:100%}.story-intel-actions .btn{flex:1}.story-result-grid{grid-template-columns:1fr}.story-intel-details>summary{padding:13px 14px}}
 @media(prefers-reduced-motion:reduce){.story-intel-shell,.story-intel-card:before,.story-intel-results{animation:none!important}.story-intel-details>summary>span i{transition:none!important}}
 
-/* AIS Thumbnail Studio · Nano Banana */
+/* AIS Thumbnail Studio · manual screenshot and approval desk */
 .thumbnail-studio-shell{display:grid;gap:10px;max-width:100%;margin-top:12px;animation:driveImportEnter .7s ease both}
 .thumbnail-studio-card,.thumbnail-studio-details{border:1px solid rgba(120,159,193,.26);border-top-color:rgba(255,255,255,.96);border-radius:21px;background:linear-gradient(135deg,rgba(255,255,255,.92),rgba(233,246,255,.84) 58%,rgba(218,239,253,.74));backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);box-shadow:0 20px 48px -28px rgba(69,121,163,.28),inset 0 1px 0 rgba(255,255,255,.94)}
 .thumbnail-studio-card{padding:17px 19px;position:relative;overflow:hidden}.thumbnail-studio-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.thumbnail-studio-brand{display:flex;align-items:center;gap:12px;min-width:0}.thumbnail-studio-mark{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:14px;border:1px solid rgba(196,154,82,.42);background:linear-gradient(145deg,#fff,#f5ead6);color:#9a7336;font-size:21px;box-shadow:0 8px 20px rgba(151,119,66,.12)}.thumbnail-studio-brand h2{font-size:18px;margin:3px 0;color:var(--ink)}.thumbnail-studio-brand p{font-size:11px;margin:0;color:var(--muted)}.thumbnail-studio-eyebrow{font-size:8px;letter-spacing:1.25px;color:#9a8058}.thumbnail-studio-state{font-size:9px;letter-spacing:.5px;border-radius:99px;padding:7px 10px;background:rgba(20,153,116,.1);color:#14866b;white-space:nowrap}
-.thumbnail-studio-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}.thumbnail-studio-metrics>div{border:1px solid rgba(120,159,193,.2);background:rgba(255,255,255,.55);border-radius:15px;padding:10px 5px;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}.thumbnail-studio-metrics b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}.thumbnail-studio-metrics span{font-size:9px;color:var(--muted)}
+.thumbnail-studio-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:16px 0}.thumbnail-studio-metrics>div{border:1px solid rgba(120,159,193,.2);background:rgba(255,255,255,.55);border-radius:15px;padding:10px 5px;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}.thumbnail-studio-metrics b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}.thumbnail-studio-metrics span{font-size:9px;color:var(--muted)}
 .thumbnail-studio-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:11px}.thumbnail-studio-actions{display:flex;gap:8px;flex-shrink:0}.thumbnail-studio-footnote{margin-top:10px;padding-top:9px;border-top:1px solid rgba(120,159,193,.16);font-size:9px;color:var(--muted)}
-.thumbnail-studio-details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 17px;cursor:pointer;font-size:13px;color:var(--ink)}.thumbnail-studio-details>summary::-webkit-details-marker{display:none}.thumbnail-studio-details>summary small{font-size:9px;color:var(--muted)}.thumbnail-studio-results{padding:0 14px 14px;display:grid;gap:12px}.thumbnail-result-card{border:1px solid rgba(120,159,193,.22);border-radius:17px;padding:12px;background:rgba(255,255,255,.62);overflow:hidden}.thumbnail-result-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:10px;color:var(--muted);margin-bottom:9px}.thumbnail-result-head b{color:var(--ink);font-size:12px}.thumbnail-result-image{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;border:1px solid rgba(120,159,193,.2);background:rgba(210,228,241,.4)}.thumbnail-result-meta{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:9px;font-size:10px;color:var(--muted)}.thumbnail-result-error{color:var(--bad);font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.thumbnail-empty{padding:16px;text-align:center;color:var(--muted);font-size:11px}
-@media(max-width:620px){.thumbnail-studio-card{padding:14px}.thumbnail-studio-footer{align-items:stretch;flex-direction:column}.thumbnail-studio-actions{width:100%}.thumbnail-studio-actions .btn{flex:1}.thumbnail-studio-metrics{gap:6px}.thumbnail-studio-metrics>div{padding:9px 3px}.thumbnail-studio-metrics b{font-size:19px}.thumbnail-studio-details>summary{padding:13px 14px}}
+.thumbnail-studio-details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 17px;cursor:pointer;font-size:13px;color:var(--ink)}.thumbnail-studio-details>summary::-webkit-details-marker{display:none}.thumbnail-studio-details>summary small{font-size:9px;color:var(--muted)}.thumbnail-studio-results{padding:0 14px 14px;display:grid;gap:12px}
+.thumbnail-review-card{border:1px solid rgba(120,159,193,.22);border-radius:17px;padding:13px;background:rgba(255,255,255,.62);overflow:hidden}.thumbnail-result-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:10px;color:var(--muted);margin-bottom:10px}.thumbnail-result-head b{color:var(--ink);font-size:12px}.thumbnail-reference-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.thumbnail-reference{border:1px solid rgba(120,159,193,.2);border-radius:13px;padding:9px;background:rgba(255,255,255,.58);min-width:0}.thumbnail-reference h4{font-size:11px;margin:0 0 7px;color:var(--ink)}.thumbnail-reference-image{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;border-radius:9px;background:rgba(210,228,241,.5)}.thumbnail-reference p{font-size:10px;line-height:1.55;color:var(--muted);margin:8px 0}.thumbnail-reference-actions{display:flex;gap:6px;flex-wrap:wrap}.thumbnail-reference-actions .btn{font-size:10px;padding:7px 9px;min-height:32px}.thumbnail-prompt{margin-top:8px}.thumbnail-prompt summary{font-size:10px;color:var(--muted);cursor:pointer}.thumbnail-prompt pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;line-height:1.5;color:var(--ink);background:rgba(235,244,252,.75);border-radius:9px;padding:9px;max-height:190px;overflow:auto}
+.thumbnail-final-upload{margin-top:13px;padding:12px;border:1px dashed rgba(166,132,76,.55);border-radius:13px;background:rgba(250,246,238,.56)}.thumbnail-final-upload label{display:block;font-size:11px;font-weight:700;color:var(--ink);margin-bottom:8px}.thumbnail-final-upload input{display:block;width:100%;font-size:11px;margin:8px 0}.thumbnail-final-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.thumbnail-final-preview{display:block;width:min(100%,520px);aspect-ratio:16/9;object-fit:contain;background:rgba(210,228,241,.5);border-radius:10px;margin-top:10px}.thumbnail-review-status{font-size:10px;color:var(--muted);margin:7px 0}.thumbnail-result-error{color:var(--bad);font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.thumbnail-empty{padding:16px;text-align:center;color:var(--muted);font-size:11px}
+@media(max-width:620px){.thumbnail-studio-card{padding:14px}.thumbnail-studio-footer{align-items:stretch;flex-direction:column}.thumbnail-studio-actions{width:100%}.thumbnail-studio-actions .btn{flex:1}.thumbnail-studio-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.thumbnail-studio-metrics>div{padding:9px 3px}.thumbnail-studio-metrics b{font-size:19px}.thumbnail-studio-details>summary{padding:13px 14px}.thumbnail-reference-grid{grid-template-columns:1fr}}
 </style></head>
 <body><div class="ambient" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><div class="orb three"></div></div><div class="cursor-glow" aria-hidden="true"></div><div class="shell">
 <aside class="sidebar"><div class="brand">AIT</div><div class="brand-sub">AAYAM INTELLIGENCE<br>TECHNOLOGIES</div>
@@ -709,18 +734,17 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 <section class="thumbnail-studio-shell" aria-labelledby="thumbnailStudioTitle">
  <div class="thumbnail-studio-card">
   <div class="thumbnail-studio-top">
-   <div class="thumbnail-studio-brand"><span class="thumbnail-studio-mark" aria-hidden="true">✦</span><div><div class="thumbnail-studio-eyebrow">NEXT DEPARTMENT · VISUAL CREATION</div><h2 id="thumbnailStudioTitle">AIS Thumbnail Studio</h2><p>Nano Banana · AI-generated 16:9 creator thumbnails</p></div></div>
-   <span class="thumbnail-studio-state" id="thumbnailStudioState">Checking Nano Banana…</span>
+   <div class="thumbnail-studio-brand"><span class="thumbnail-studio-mark" aria-hidden="true">✦</span><div><div class="thumbnail-studio-eyebrow">NEXT DEPARTMENT · MANUAL THUMBNAIL WORKSPACE</div><h2 id="thumbnailStudioTitle">AIS Thumbnail Studio</h2><p>4 real video screenshots · design briefs · manual approval</p></div></div>
+   <span class="thumbnail-studio-state" id="thumbnailStudioState">MANUAL REVIEW MODE</span>
   </div>
   <div class="thumbnail-studio-metrics">
-   <div><b id="thumbnailQueueCount">0</b><span>Queue</span></div><div><b id="thumbnailRunningCount">0</b><span>Running · max 1</span></div><div><b id="thumbnailCompletedCount">0</b><span>Completed</span></div><div><b id="thumbnailFailedCount">0</b><span>Failed</span></div>
+   <div><b id="thumbnailQueueCount">0</b><span>Queue</span></div><div><b id="thumbnailRunningCount">0</b><span>Running · max 1</span></div><div><b id="thumbnailCompletedCount">0</b><span>Ready</span></div><div><b id="thumbnailFailedCount">0</b><span>Failed</span></div><div><b id="thumbnailApprovedCount">0</b><span>Approved</span></div>
   </div>
-  <div class="thumbnail-studio-footer"><span id="thumbnailStudioMessage">Waiting for Story Intelligence results.</span><div class="thumbnail-studio-actions"><button class="btn secondary" type="button" onclick="loadThumbnailWorkspace()">Refresh</button><button class="btn" type="button" id="thumbnailRunBtn" onclick="startThumbnailGeneration()" disabled>Generate Thumbnail</button></div></div>
-  <div class="thumbnail-studio-footnote" id="thumbnailStudioSetup">Nano Banana 2 · 16:9 · 2K · one image at a time · manual start</div>
+  <div class="thumbnail-studio-footer"><span id="thumbnailStudioMessage">Waiting for completed Story Intelligence analysis.</span><div class="thumbnail-studio-actions"><button class="btn secondary" type="button" onclick="loadThumbnailWorkspace()">Refresh</button><button class="btn" type="button" id="thumbnailRunBtn" onclick="startThumbnailPreparation()" disabled>Prepare 4 Screenshots</button></div></div>
+  <div class="thumbnail-studio-footnote" id="thumbnailStudioSetup">No AI image generation · Drive video streamed directly to frame extractor · manual final thumbnail upload required</div>
  </div>
- <details class="thumbnail-studio-details"><summary><b>Generated Thumbnails</b><small id="thumbnailResultCount">0 images</small></summary><div class="thumbnail-studio-results" id="thumbnailResults"><div class="thumbnail-empty">Completed Story Intelligence metadata will be used to create the actual thumbnail image here.</div></div></details>
+ <details class="thumbnail-studio-details" open><summary><b>Thumbnail Reference & Approval Desk</b><small id="thumbnailResultCount">0 videos</small></summary><div class="thumbnail-studio-results" id="thumbnailResults"><div class="thumbnail-empty">After Story Intelligence completes, prepare two streamer webcam screenshots and two best-moment screenshots here.</div></div></details>
 </section>
-
 <div hidden aria-hidden="true">
 <h1 id="heading">Autopilot</h1><span id="mode">DRY RUN MODE</span><span id="autoMode">DRY RUN</span><span id="autoSafety"></span>
 <span id="autoQueued">0</span><span id="autoProcessing">0</span><span id="autoCompleted">0</span><span id="autoFailed">0</span><span id="queueCount">0</span>
