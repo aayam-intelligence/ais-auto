@@ -40,10 +40,11 @@ async function loadStoryWorkspace(){
   $('storyQueueCount').textContent=s.queue??0;$('storyRunningCount').textContent=s.running??0;$('storyCompletedCount').textContent=s.completed??0;$('storyFailedCount').textContent=s.failed??0;
   $('storyIntelState').textContent=s.configured?'GEMINI READY':'GEMINI SETUP REQUIRED';
   $('storyIntelState').classList.toggle('ready',!!s.configured);$('storyIntelState').classList.toggle('needs-key',!s.configured);
-  $('storyRunBtn').disabled=!s.configured||(!s.queue&&!s.running);$('storyRunBtn').textContent=s.running?'Analyzing…':'Analyze Queue';
+  $('storyRunBtn').disabled=!s.configured||(!s.queue&&!s.running&&!s.failed);$('storyRunBtn').textContent=s.running?'Analyzing…':(s.failed?'Retry Failed / Analyze Queue':'Analyze Queue');
   if(!s.configured){$('storyIntelMessage').textContent='Gemini API key required before video analysis can start.';$('storyIntelSetup').textContent='Add GEMINI_API_KEY in Railway Variables · model: '+s.model+' · one video at a time';}
   else if(s.running){$('storyIntelMessage').textContent='Gemini is analyzing one video now. Remaining videos stay queued.';$('storyIntelSetup').textContent='Live analysis · '+s.model+' · single-worker queue';}
   else if(s.queue){$('storyIntelMessage').textContent=s.queue+' video(s) waiting for analysis.';$('storyIntelSetup').textContent='Ready · '+s.model+' · one video at a time';}
+  else if(s.failed){$('storyIntelMessage').textContent=s.failed+' failed video(s) can be retried. Tap Retry Failed / Analyze Queue.';$('storyIntelSetup').textContent='Retry available · '+s.model+' · one video at a time';}
   else{$('storyIntelMessage').textContent=s.completed?'Analysis complete. New Drive videos will appear in the queue after a folder sync.':'Waiting for videos from Google Drive.';$('storyIntelSetup').textContent='Single-worker processing · '+s.model+' · no local intermediate video storage';}
   renderStoryResults(rows);
   const failureHost=$('storyFailures');
