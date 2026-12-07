@@ -379,7 +379,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 </div>
 
 <details class="card span12 auto-panel auto-panel-v2 auto-overview-panel" open ontoggle="if(this.open)refreshAutopilotWorkspace('overview')">
- <summary><span class="auto-summary-index">01</span><span class="auto-summary-copy"><b>Automation Overview</b><small>Live telemetry · active job progress · worker timeline</small></span><span class="pill" id="overviewState">MONITORING</span><span class="auto-summary-plus"></span></summary>
+ <summary><span class="auto-summary-index">01</span><span class="auto-summary-copy"><b>Automation Overview</b><small>Live telemetry · active job progress · worker timeline</small></span><span class="pill" id="overviewState">MONITORING</span></summary>
  <div class="auto-panel-body auto-panel-body-v2">
   <div class="auto-overview-banner"><div><small>ACTIVE JOB PROGRESS</small><strong id="activeProgressLabel">No job currently processing</strong><span class="auto-overview-caption">Live worker telemetry · refreshes from the AIS AUTO API</span></div><b id="activeProgressPct">0%</b></div>
   <div class="auto-progress auto-progress-v2"><i id="activeProgressBar" style="width:0%"></i></div>
@@ -390,7 +390,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 </details>
 
 <details class="card span12 auto-panel auto-panel-v2 auto-library-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('library')">
- <summary><span class="auto-summary-index">02</span><span class="auto-summary-copy"><b>Content & Library</b><small>Source videos · asset health · availability · metadata readiness</small></span><span class="pill" id="autoLibraryCount">LIBRARY</span><span class="auto-summary-plus"></span></summary>
+ <summary><span class="auto-summary-index">02</span><span class="auto-summary-copy"><b>Content & Library</b><small>Source videos · asset health · availability · metadata readiness</small></span><span class="pill" id="autoLibraryCount">LIBRARY</span></summary>
  <div class="auto-panel-body auto-panel-body-v2">
   <div class="auto-workspace-heading"><div><span>ASSET MANAGEMENT</span><h3>Source content library</h3><p>Review the real content records stored by AIS AUTO. Asset actions remain owner-authorized.</p></div><button class="btn secondary" onclick="refreshAutopilotWorkspace('library')">↻ Refresh library</button></div>
   <div class="auto-library-stats"><div><small>TOTAL ASSETS</small><b id="autoLibTotal">—</b></div><div><small>APPROVED</small><b id="autoLibApproved">—</b></div><div><small>PENDING REVIEW</small><b id="autoLibPending">—</b></div><div><small>MISSING SOURCE</small><b id="autoLibMissing">—</b></div></div>
@@ -401,7 +401,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 </details>
 
 <details class="card span12 auto-panel auto-panel-v2 auto-metadata-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('metadata')">
- <summary><span class="auto-summary-index">03</span><span class="auto-summary-copy"><b>Metadata & Approval</b><small>Metadata Studio · title · description · tags · explicit owner approval</small></span><span class="pill">APPROVAL GATE</span><span class="auto-summary-plus"></span></summary>
+ <summary><span class="auto-summary-index">03</span><span class="auto-summary-copy"><b>Metadata & Approval</b><small>Metadata Studio · title · description · tags · explicit owner approval</small></span><span class="pill">APPROVAL GATE</span></summary>
  <div class="auto-panel-body auto-panel-body-v2">
   <div class="auto-workspace-heading"><div><span>EDITORIAL WORKSPACE</span><h3>Metadata Studio</h3><p>Prepare, validate and approve metadata before a content item can be scheduled.</p></div><div class="auto-metadata-orb" aria-hidden="true">✧</div></div>
   <div class="auto-metadata-layout">
@@ -420,7 +420,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 </details>
 
 <details class="card span12 auto-panel auto-panel-v2 auto-scheduler-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('scheduler')">
- <summary><span class="auto-summary-index">04</span><span class="auto-summary-copy"><b>Scheduler & Queue</b><small>Candidate windows · schedule timestamps · queue health · processing state</small></span><span class="pill" id="autoSchedulerCount">SCHEDULER</span><span class="auto-summary-plus"></span></summary>
+ <summary><span class="auto-summary-index">04</span><span class="auto-summary-copy"><b>Scheduler & Queue</b><small>Candidate windows · schedule timestamps · queue health · processing state</small></span><span class="pill" id="autoSchedulerCount">SCHEDULER</span></summary>
  <div class="auto-panel-body auto-panel-body-v2">
   <div class="auto-workspace-heading"><div><span>SCHEDULING INTELLIGENCE</span><h3>Next publishing windows</h3><p>Schedule only approved content with an available source file. All times use your browser's local timezone.</p></div><div class="auto-timezone-chip">◷ <span id="autoTimezone">Local time</span></div></div>
   <div class="auto-scheduler-stats"><div><small>QUEUED JOBS</small><b id="autoSchedQueued">0</b></div><div><small>ACTIVE JOBS</small><b id="autoSchedActive">0</b></div><div><small>DRY-RUN COMPLETE</small><b id="autoSchedDone">0</b></div><div><small>NEEDS REVIEW</small><b id="autoSchedFailed">0</b></div></div>
@@ -432,7 +432,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 </details>
 
 <details class="card span12 auto-panel auto-panel-v2 auto-publishing-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('control')">
- <summary><span class="auto-summary-index">05</span><span class="auto-summary-copy"><b>Publishing Control</b><small>Manual execution · dry-run validation · publishing safety lock</small></span><span class="pill">MANUAL ONLY</span><span class="auto-summary-plus"></span></summary>
+ <summary><span class="auto-summary-index">05</span><span class="auto-summary-copy"><b>Publishing Control</b><small>Manual execution · dry-run validation · publishing safety lock</small></span><span class="pill">MANUAL ONLY</span></summary>
  <div class="auto-panel-body auto-panel-body-v2">
   <div class="auto-control-hero"><div class="auto-control-emblem"><div class="auto-control-ripple"></div><div class="auto-control-ripple"></div><span>◉<small>CONTROL</small></span></div><div class="auto-control-copy"><span>PUBLISHING CONTROL CENTER</span><h3 id="autoControlHeadline">Ready when approved.</h3><p>Run a manual validation cycle for due, approved jobs. The worker checks metadata and source availability; it does not upload videos.</p><div class="auto-control-badges"><span>✧ MANUAL EXECUTION</span><span>LIVE PUBLISH OFF</span><span>DRY RUN</span></div></div></div>
   <div class="auto-control-status-grid"><div><small>PUBLISHING MODE</small><b id="autoControlMode">Checking…</b></div><div><small>AUTOMATIC PUBLISH</small><b id="autoControlAuto">Checking…</b></div><div><small>LIVE UPLOAD</small><b id="autoControlLive">Checking…</b></div><div><small>OWNER APPROVAL</small><b>REQUIRED</b></div></div>
@@ -444,7 +444,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 </details>
 
 <details class="card span12 auto-panel auto-panel-v2 auto-logs-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('logs')">
- <summary><span class="auto-summary-index">06</span><span class="auto-summary-copy"><b>Automation Activity & Logs</b><small>Execution history · stage events · timestamps · technical details</small></span><span class="pill">LOGBOOK</span><span class="auto-summary-plus"></span></summary>
+ <summary><span class="auto-summary-index">06</span><span class="auto-summary-copy"><b>Automation Activity & Logs</b><small>Execution history · stage events · timestamps · technical details</small></span><span class="pill">LOGBOOK</span></summary>
  <div class="auto-panel-body auto-panel-body-v2">
   <div class="auto-workspace-heading"><div><span>EXECUTION INTELLIGENCE</span><h3>Automation logbook</h3><p>Historical job records and worker telemetry loaded from persisted AIS AUTO API data.</p></div><button class="btn secondary" onclick="refreshAutopilotWorkspace('logs')">↻ Refresh logs</button></div>
   <div class="auto-log-toolbar"><label class="auto-search-field"><span>⌕</span><input id="autoLogSearch" placeholder="Search job ID, platform or log message" oninput="renderAutoLogbook()"></label><select id="autoLogFilter" onchange="renderAutoLogbook()"><option value="all">All activity</option><option value="queued">Queued</option><option value="processing">Processing</option><option value="dry_run">Dry-run complete</option><option value="failed">Failed / blocked</option><option value="published">Published records</option></select></div>
@@ -563,6 +563,6 @@ function renderAutoLogbook(){
  host.innerHTML=items.length?items.map(j=>{const r=j.result||{},logs=Array.isArray(r.logs)?r.logs:[],stages=Array.isArray(r.stages)?r.stages:[];return '<details class="auto-log-entry"><summary><i class="auto-log-dot '+escapeHtml(j.status)+'"></i><span><b>'+escapeHtml(String(j.id).slice(0,12))+' · '+escapeHtml(j.platform||'YouTube')+'</b><small>'+escapeHtml(String(j.status||'queued').toUpperCase())+' · '+escapeHtml(fmtTime(j.created_at))+' · '+logs.length+' log events</small></span><span class="pill">'+jobPct(j)+'%</span></summary><div class="auto-log-entry-body"><div class="auto-job-meta"><span>Scheduled '+escapeHtml(fmtTime(j.scheduled_at))+'</span><span>Elapsed '+fmtDuration(r.elapsed_seconds)+'</span><span>ETA '+(r.estimated_remaining_seconds==null?'—':fmtDuration(r.estimated_remaining_seconds))+'</span></div><div class="auto-stage-list">'+(stages.length?stages.map(stageMarkup).join(''):'<p class="note">No stage telemetry recorded for this job.</p>')+'</div><div class="auto-log-lines">'+(logs.length?logs.map(x=>'<div class="auto-log-line"><time>'+escapeHtml(fmtTime(x.time))+'</time><span><b>'+escapeHtml(String(x.level||'info').toUpperCase())+'</b> · '+escapeHtml(x.message||'')+'</span></div>').join(''):'<span class="muted">No execution log entries recorded.</span>')+'</div></div></details>'}).join(''):'<div class="empty">No execution records match this filter.</div>';
 }
 
-window.addEventListener('load',()=>{initMotion();initAutopilotMotion()},{once:true});
+window.addEventListener('load',()=>{initMotion();initAutopilotMotion();['overview','library','metadata','scheduler','control','logs'].forEach(kind=>refreshAutopilotWorkspace(kind))},{once:true});
 loadStatus();loadJobs();loadSettings();
 </script></body></html>
