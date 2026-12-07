@@ -56,19 +56,26 @@ async function loadStoryWorkspace(){
 }
 
 let thumbnailPollTimer=null;
-function renderThumbnailResults(rows){
+async function renderThumbnailResults(rows){
  const host=$('thumbnailResults');
  if(!rows.length){host.innerHTML='<div class="thumbnail-empty">Completed Story Intelligence metadata will be used to create the actual thumbnail image here.</div>';return}
- const token=driveAuth()['X-AIS-Owner-Token'];
  host.innerHTML=rows.map(row=>{
   if(row.status==='completed'&&row.id){
-   const src='/api/thumbnail/'+encodeURIComponent(row.id)+'/image?token='+encodeURIComponent(token);
-   return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(row.completed_at?fmtTime(row.completed_at):'Ready')+'</span></div><img class="thumbnail-result-image" src="'+src+'" alt="Generated thumbnail for '+storyEsc(row.filename)+'" loading="lazy"><div class="thumbnail-result-meta"><span>'+storyEsc(row.model||'Nano Banana')+'</span><span>16:9 · generated image</span></div></article>';
+   return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(row.completed_at?fmtTime(row.completed_at):'Ready')+'</span></div><img class="thumbnail-result-image" data-thumbnail-id="'+storyEsc(row.id)+'" alt="Generated thumbnail for '+storyEsc(row.filename)+'" loading="lazy"><div class="thumbnail-result-meta"><span>'+storyEsc(row.model||'Nano Banana')+'</span><span>16:9 · generated image</span></div></article>';
   }
   if(row.status==='failed')return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>FAILED</span></div><p class="thumbnail-result-error">'+storyEsc(row.error||'Thumbnail generation failed.')+'</p></article>';
   if(row.status==='queued'||row.status==='running')return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(row.status.toUpperCase())+'</span></div><div class="thumbnail-empty">Nano Banana is preparing the thumbnail…</div></article>';
   return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>READY TO GENERATE</span></div></article>';
  }).join('');
+ const headers=driveAuth();
+ for(const img of host.querySelectorAll('img[data-thumbnail-id]')){
+  try{
+   const response=await fetch('/api/thumbnail/'+encodeURIComponent(img.dataset.thumbnailId)+'/image',{headers});
+   if(!response.ok)throw new Error('Image request failed ('+response.status+')');
+   const blob=await response.blob();
+   img.src=URL.createObjectURL(blob);
+  }catch(error){img.alt='Thumbnail preview unavailable: '+error.message}
+ }
 }
 async function loadThumbnailWorkspace(){
  try{
@@ -80,7 +87,7 @@ async function loadThumbnailWorkspace(){
   $('thumbnailRunBtn').disabled=!s.configured||(!s.queue&&!s.failed&&!s.running);
   $('thumbnailRunBtn').textContent=s.running?'Generating…':(s.failed?'Retry Failed / Generate':'Generate Thumbnail');
   $('thumbnailResultCount').textContent=(s.completed||0)+' images · '+(s.failed||0)+' failed';
-  renderThumbnailResults(rows);
+  await renderThumbnailResults(rows);
   if(thumbnailPollTimer){clearInterval(thumbnailPollTimer);thumbnailPollTimer=null}
   if(s.running||s.queue)thumbnailPollTimer=setInterval(loadThumbnailWorkspace,6000);
  }catch(e){$('thumbnailStudioState').textContent='CHECK CONNECTION';$('thumbnailStudioMessage').textContent=e.message;$('thumbnailRunBtn').disabled=true}
