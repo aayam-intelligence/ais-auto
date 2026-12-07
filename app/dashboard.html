@@ -355,6 +355,10 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 #autopilot .auto-panel>summary:after{content:none!important;display:none!important}
 #autopilot .auto-panel>summary{cursor:default!important;pointer-events:none!important}
 #autopilot .auto-panel[open]>summary:after{content:none!important;display:none!important}
+
+/* Autopilot: expanded workspace layout, no accordion toggles */
+#autopilot .auto-panel>summary:after{content:none!important;display:none!important}
+#autopilot .auto-panel>summary{cursor:default!important;pointer-events:none!important}
 </style></head>
 <body><div class="ambient" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><div class="orb three"></div></div><div class="cursor-glow" aria-hidden="true"></div><div class="shell">
 <aside class="sidebar"><div class="brand">AIT</div><div class="brand-sub">AAYAM INTELLIGENCE<br>TECHNOLOGIES</div>
@@ -454,11 +458,6 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
   <div class="auto-log-summary"><span>RECORDS <b id="autoLogTotal">0</b></span><span>FAILED / BLOCKED <b id="autoLogErrors">0</b></span><span>LAST REFRESH <b id="autoLogUpdated">—</b></span></div>
   <div id="autoLogbook" class="auto-logbook-v2"><div class="empty">Open this section to load execution history.</div></div>
   <div class="auto-workspace-footer"><span>Log entries are displayed as returned by the worker. No simulated progress or invented events.</span><button class="btn secondary" onclick="switchSection('queue',document.querySelector('[data-tab=queue]'))">Open queue diagnostics ↗</button></div>
- </div>
-</details>
-<div hidden aria-hidden="true"><span id="autoMode">DRY RUN</span><span id="queueCount">QUEUE</span><div id="autoMsg"></div><div id="autoQueue"></div><div id="autoActivity"></div><button id="runWorkerBtn" type="button">Start Process</button></div>
-</div></section>
-ector('[data-tab=queue]'))">Open queue diagnostics ↗</button></div>
  </div>
 </details>
 <div hidden aria-hidden="true"><span id="autoMode">DRY RUN</span><span id="queueCount">QUEUE</span><div id="autoMsg"></div><div id="autoQueue"></div><div id="autoActivity"></div><button id="runWorkerBtn" type="button">Start Process</button></div>
