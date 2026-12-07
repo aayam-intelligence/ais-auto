@@ -17,11 +17,11 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import Base, engine, get_db, SessionLocal
-from app.models import Content, PublishJob, DriveSource, DriveAsset, StoryAnalysis, ThumbnailAsset
+from app.models import Content, PublishJob, DriveSource, DriveAsset, StoryAnalysis, ThumbnailReview
 from app.services.google_drive import (make_flow, signed_state, verify_state, pkce_verifier, save_credentials, get_credentials, drive_service, list_folders, validate_folder, list_video_files)
 from app.services.worker import process_due_jobs, run_dry_run
 from app.services.story_intelligence import analyze_drive_video
-from app.services.thumbnail_studio import generate_thumbnail
+from app.services.thumbnail_references import prepare_thumbnail_references
 
 logger = logging.getLogger(__name__)
 
@@ -677,7 +677,7 @@ def start_story_processing(background_tasks: BackgroundTasks, db: Session = Depe
 
 
 def _run_thumbnail_queue():
-    """Generate thumbnails sequentially from completed Story Intelligence records."""
+    """Extract four real source-video screenshots for each queued review, one video at a time."""
     if not _thumbnail_worker_lock.acquire(blocking=False):
         return
     try:
@@ -685,8 +685,8 @@ def _run_thumbnail_queue():
             db = SessionLocal()
             try:
                 item = db.scalars(
-                    select(ThumbnailAsset).where(ThumbnailAsset.status == "queued")
-                    .order_by(ThumbnailAsset.created_at.asc())
+                    select(ThumbnailReview).where(ThumbnailReview.status == "queued")
+                    .order_by(ThumbnailReview.created_at.asc())
                 ).first()
                 if not item:
                     break
@@ -701,24 +701,23 @@ def _run_thumbnail_queue():
                     item.completed_at = datetime.now(timezone.utc)
                     db.commit()
                     continue
-                target = Path(settings.storage_dir) / "thumbnails" / f"{item.id}.png"
+                output_dir = Path(settings.storage_dir) / "thumbnail_reviews" / item.id
                 try:
-                    model, mime_type = generate_thumbnail(
-                        analysis.output_json or {}, asset.filename, str(target)
+                    images = prepare_thumbnail_references(
+                        analysis.output_json or {}, asset, item.id, str(output_dir)
                     )
-                    item.image_path = str(target)
-                    item.mime_type = mime_type
-                    item.model = model
-                    item.status = "completed"
+                    item.images_json = images
+                    item.status = "ready"
                     item.error_message = ""
                 except Exception as exc:
                     item.status = "failed"
                     item.error_message = str(exc)[:4000]
+                    logger.exception("Thumbnail reference extraction failed for %s", asset.filename)
                 item.completed_at = datetime.now(timezone.utc)
                 db.commit()
             except Exception:
                 db.rollback()
-                logger.exception("Thumbnail Studio queue worker failed")
+                logger.exception("Thumbnail Studio reference worker failed")
             finally:
                 db.close()
     finally:
@@ -729,30 +728,29 @@ def _run_thumbnail_queue():
 def thumbnail_status(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
     owner(x_ais_owner_token)
     source = db.get(DriveSource, 1)
-    source_id = source.folder_id if source else ""
-    story_rows = db.execute(
-        select(StoryAnalysis, DriveAsset)
+    story_ids = list(db.scalars(
+        select(StoryAnalysis.id)
         .join(DriveAsset, StoryAnalysis.drive_asset_id == DriveAsset.id)
         .where(StoryAnalysis.status == "completed")
-        .where(DriveAsset.source_folder_id == source_id)
+        .where(DriveAsset.source_folder_id == (source.folder_id if source else ""))
         .where(DriveAsset.status != "missing")
-    ).all()
-    story_ids = [analysis.id for analysis, _ in story_rows]
-    thumbs = db.scalars(
-        select(ThumbnailAsset).where(ThumbnailAsset.story_analysis_id.in_(story_ids))
+    ).all())
+    reviews = db.scalars(
+        select(ThumbnailReview).where(ThumbnailReview.story_analysis_id.in_(story_ids))
     ).all() if story_ids else []
-    counts = {state: sum(1 for row in thumbs if row.status == state) for state in ("queued", "running", "completed", "failed")}
-    waiting = sum(1 for story_id in story_ids if all(t.story_analysis_id != story_id for t in thumbs))
+    counts = {state: sum(1 for row in reviews if row.status == state)
+              for state in ("queued", "running", "ready", "failed", "approved")}
+    waiting = sum(1 for story_id in story_ids if all(r.story_analysis_id != story_id for r in reviews))
     return {
-        "configured": bool(settings.gemini_api_key.strip()),
-        "model": settings.thumbnail_model,
-        "resolution": settings.thumbnail_image_size,
         "total": len(story_ids),
         "queue": counts["queued"] + waiting,
         "running": min(1, counts["running"]),
-        "completed": counts["completed"],
+        "ready": counts["ready"],
         "failed": counts["failed"],
-        "waiting_story_results": waiting,
+        "approved": counts["approved"],
+        "ready_for_publishing": counts["approved"],
+        "mode": "manual_review",
+        "next_department": "Publishing Department (not yet connected)",
     }
 
 
@@ -771,43 +769,29 @@ def thumbnail_results(db: Session = Depends(get_db), x_ais_owner_token: str | No
     ).all()
     output = []
     for analysis, asset in rows:
-        thumb = db.scalars(
-            select(ThumbnailAsset).where(ThumbnailAsset.story_analysis_id == analysis.id)
+        review = db.scalars(
+            select(ThumbnailReview).where(ThumbnailReview.story_analysis_id == analysis.id)
         ).first()
         output.append({
-            "id": thumb.id if thumb else None,
+            "id": review.id if review else None,
             "story_analysis_id": analysis.id,
             "filename": asset.filename,
-            "status": thumb.status if thumb else "waiting",
-            "model": thumb.model if thumb else "",
-            "mime_type": thumb.mime_type if thumb else "image/png",
-            "error": thumb.error_message if thumb else "",
-            "completed_at": thumb.completed_at.isoformat() if thumb and thumb.completed_at else None,
+            "status": review.status if review else "waiting",
+            "error": review.error_message if review else "",
+            "images": review.images_json if review else [],
+            "has_final_image": bool(review and review.final_image_path and Path(review.final_image_path).is_file()),
+            "completed_at": review.completed_at.isoformat() if review and review.completed_at else None,
+            "approved_at": review.approved_at.isoformat() if review and review.approved_at else None,
         })
     return output
 
 
-@app.get("/api/thumbnail/{thumbnail_id}/image")
-def thumbnail_image(thumbnail_id: str, db: Session = Depends(get_db),
-                    x_ais_owner_token: str | None = Header(default=None)):
-    owner(x_ais_owner_token)
-    item = db.get(ThumbnailAsset, thumbnail_id)
-    if not item or item.status != "completed" or not item.image_path:
-        raise HTTPException(404, "Generated thumbnail not found.")
-    path = Path(item.image_path)
-    if not path.is_file():
-        raise HTTPException(404, "Thumbnail image file is missing from persistent storage.")
-    return FileResponse(path, media_type=item.mime_type, filename=f"ais-thumbnail-{thumbnail_id}.png")
-
-
-@app.post("/api/thumbnail/generate")
-def start_thumbnail_generation(background_tasks: BackgroundTasks, db: Session = Depends(get_db),
+@app.post("/api/thumbnail/prepare")
+def start_thumbnail_preparation(background_tasks: BackgroundTasks, db: Session = Depends(get_db),
                                 x_ais_owner_token: str | None = Header(default=None)):
     owner(x_ais_owner_token)
-    if not settings.gemini_api_key.strip():
-        raise HTTPException(503, "Gemini API key is required for Nano Banana.")
-    if db.scalars(select(ThumbnailAsset).where(ThumbnailAsset.status == "running")).first():
-        return {"state": "running", "message": "One thumbnail is already being generated."}
+    if db.scalars(select(ThumbnailReview).where(ThumbnailReview.status == "running")).first():
+        return {"state": "running", "message": "One video's four screenshots are already being prepared."}
     source = db.get(DriveSource, 1)
     if not source or not source.folder_id:
         raise HTTPException(409, "Save a Google Drive source folder first.")
@@ -821,28 +805,115 @@ def start_thumbnail_generation(background_tasks: BackgroundTasks, db: Session = 
     ).all()
     added = 0
     for analysis, asset in stories:
-        item = db.scalars(
-            select(ThumbnailAsset).where(ThumbnailAsset.story_analysis_id == analysis.id)
+        review = db.scalars(
+            select(ThumbnailReview).where(ThumbnailReview.story_analysis_id == analysis.id)
         ).first()
-        if not item:
-            db.add(ThumbnailAsset(story_analysis_id=analysis.id, drive_asset_id=asset.id, status="queued"))
+        if not review:
+            db.add(ThumbnailReview(story_analysis_id=analysis.id, drive_asset_id=asset.id, status="queued"))
             added += 1
-        elif item.status == "failed":
-            item.status = "queued"
-            item.error_message = ""
-            item.completed_at = None
+        elif review.status == "failed":
+            review.status = "queued"
+            review.error_message = ""
+            review.completed_at = None
             added += 1
     db.commit()
-    queued = db.query(ThumbnailAsset).filter(ThumbnailAsset.status == "queued").count()
+    queued = db.query(ThumbnailReview).filter(ThumbnailReview.status == "queued").count()
     if queued:
         background_tasks.add_task(_run_thumbnail_queue)
     return {
         "state": "queued" if queued else "complete",
         "queued": queued,
         "added": added,
-        "message": "Nano Banana Thumbnail Studio will generate images one at a time." if queued
-        else "All completed Story Intelligence videos already have generated thumbnails.",
+        "message": "Preparing two streamer webcam references and two best-moment screenshots, one video at a time."
+        if queued else "All completed videos already have screenshot references prepared.",
     }
+
+
+@app.get("/api/thumbnail/{review_id}/image/{image_index}")
+def thumbnail_reference_image(review_id: str, image_index: int, db: Session = Depends(get_db),
+                              x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    if image_index < 0 or image_index > 3:
+        raise HTTPException(404, "Reference image not found.")
+    review = db.get(ThumbnailReview, review_id)
+    if not review or review.status not in {"ready", "approved"}:
+        raise HTTPException(404, "Thumbnail references are not ready.")
+    images = review.images_json or []
+    item = next((row for row in images if row.get("index") == image_index), None)
+    if not item:
+        raise HTTPException(404, "Reference image metadata not found.")
+    path = Path(settings.storage_dir) / "thumbnail_reviews" / review_id / Path(item["image_name"]).name
+    if not path.is_file():
+        raise HTTPException(404, "Reference screenshot is missing from persistent storage.")
+    return FileResponse(path, media_type="image/jpeg", filename=f"{review_id}-reference-{image_index + 1}.jpg")
+
+
+@app.post("/api/thumbnail/{review_id}/final-image")
+def upload_final_thumbnail(review_id: str, file: UploadFile = File(...),
+                           db: Session = Depends(get_db),
+                           x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    review = db.get(ThumbnailReview, review_id)
+    if not review or review.status not in {"ready", "approved"}:
+        raise HTTPException(404, "Prepare the four reference screenshots before uploading a final thumbnail.")
+    mime = (file.content_type or "").lower()
+    extensions = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
+    if mime not in extensions:
+        raise HTTPException(415, "Upload a PNG, JPEG or WebP final thumbnail.")
+    folder = Path(settings.storage_dir) / "thumbnail_reviews" / review_id
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / ("final-approved" + extensions[mime])
+    size = 0
+    try:
+        with target.open("wb") as output:
+            while True:
+                chunk = file.file.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > 15 * 1024 * 1024:
+                    raise HTTPException(413, "Final thumbnail must be 15 MB or smaller.")
+                output.write(chunk)
+    except Exception:
+        target.unlink(missing_ok=True)
+        raise
+    review.final_image_path = str(target)
+    review.final_image_mime = mime
+    if review.status == "approved":
+        review.status = "ready"
+        review.approved_at = None
+    db.commit()
+    return {"uploaded": True, "message": "Final thumbnail uploaded. Review it, then approve when ready."}
+
+
+@app.get("/api/thumbnail/{review_id}/final-image")
+def get_final_thumbnail(review_id: str, db: Session = Depends(get_db),
+                         x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    review = db.get(ThumbnailReview, review_id)
+    if not review or not review.final_image_path or not Path(review.final_image_path).is_file():
+        raise HTTPException(404, "No final thumbnail has been uploaded.")
+    return FileResponse(review.final_image_path, media_type=review.final_image_mime or "image/png",
+                        filename=f"{review_id}-final-thumbnail")
+
+
+@app.post("/api/thumbnail/{review_id}/approve")
+def approve_thumbnail_review(review_id: str, db: Session = Depends(get_db),
+                              x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    review = db.get(ThumbnailReview, review_id)
+    if not review or review.status != "ready":
+        raise HTTPException(409, "Only a prepared review can be approved.")
+    if len(review.images_json or []) != 4:
+        raise HTTPException(409, "All four reference screenshots must be ready before approval.")
+    if not review.final_image_path or not Path(review.final_image_path).is_file():
+        raise HTTPException(409, "Upload the final thumbnail you created in your external design tool before approval.")
+    review.status = "approved"
+    review.approved_at = datetime.now(timezone.utc)
+    review.error_message = ""
+    db.commit()
+    return {"state": "approved", "ready_for_publishing": True,
+            "message": "Thumbnail approved and marked ready for the future Publishing Department. Nothing has been published."}
 
 
 @app.post("/api/drive/worker/run")
