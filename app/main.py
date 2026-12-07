@@ -3,6 +3,7 @@ import hashlib
 import secrets
 import re
 import uuid
+import logging
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +19,8 @@ from app.database import Base, engine, get_db, SessionLocal
 from app.models import Content, PublishJob, DriveSource, DriveAsset
 from app.services.google_drive import (make_flow, signed_state, verify_state, save_credentials, get_credentials, drive_service, list_folders, validate_folder, list_video_files)
 from app.services.worker import process_due_jobs, run_dry_run
+
+logger = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024
 ALLOWED_VIDEO_TYPES = {".mp4", ".mov", ".m4v", ".webm"}
@@ -355,10 +358,11 @@ def drive_callback(request: Request, state: str = "", code: str = "", error: str
     try:
         redirect_uri = "https://ais-auto-production.up.railway.app/api/drive/callback"
         flow = make_flow(redirect_uri, state=state)
-        flow.fetch_token(authorization_response="https://ais-auto-production.up.railway.app" + request.url.path + (("?" + request.url.query) if request.url.query else ""))
+        flow.fetch_token(code=code)
         save_credentials(flow.credentials)
         return RedirectResponse(url="/?drive_connected=1#settings", status_code=303)
-    except Exception:
+    except Exception as exc:
+        logger.exception("Google Drive OAuth callback failed (%s)", type(exc).__name__)
         return RedirectResponse(url="/?drive_error=oauth_callback_failed#settings", status_code=303)
 
 
