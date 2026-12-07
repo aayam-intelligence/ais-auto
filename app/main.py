@@ -4,11 +4,12 @@ import secrets
 import re
 import uuid
 import logging
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, Depends, HTTPException, Header, UploadFile, File, Request
+from fastapi import FastAPI, Depends, HTTPException, Header, UploadFile, File, Request, BackgroundTasks
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, text
@@ -16,9 +17,10 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import Base, engine, get_db, SessionLocal
-from app.models import Content, PublishJob, DriveSource, DriveAsset
+from app.models import Content, PublishJob, DriveSource, DriveAsset, StoryAnalysis
 from app.services.google_drive import (make_flow, signed_state, verify_state, pkce_verifier, save_credentials, get_credentials, drive_service, list_folders, validate_folder, list_video_files)
 from app.services.worker import process_due_jobs, run_dry_run
+from app.services.story_intelligence import analyze_drive_video
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +28,7 @@ MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024
 ALLOWED_VIDEO_TYPES = {".mp4", ".mov", ".m4v", ".webm"}
 SCHEDULER_INTERVAL_SECONDS = 30
 _scheduler_task: asyncio.Task | None = None
+_story_worker_lock = threading.Lock()
 
 
 def owner(token: str | None):
@@ -483,6 +486,132 @@ def drive_assets(db: Session = Depends(get_db), x_ais_owner_token: str | None = 
         "status": x.status, "forwarded_at": x.forwarded_at.isoformat() if x.forwarded_at else None,
         "error": x.error_message,
     } for x in rows]
+
+
+
+def _run_story_queue():
+    """Run queued videos sequentially; one active Gemini analysis per service."""
+    if not _story_worker_lock.acquire(blocking=False):
+        return
+    try:
+        while True:
+            db = SessionLocal()
+            try:
+                job = db.scalars(
+                    select(StoryAnalysis).where(StoryAnalysis.status == "queued")
+                    .order_by(StoryAnalysis.created_at.asc()).limit(1)
+                ).first()
+                if not job:
+                    break
+                asset = db.get(DriveAsset, job.drive_asset_id)
+                if not asset:
+                    job.status = "failed"
+                    job.error_message = "The source video record no longer exists."
+                    job.completed_at = datetime.now(timezone.utc)
+                    db.commit()
+                    continue
+                job.status = "running"
+                job.started_at = datetime.now(timezone.utc)
+                asset.status = "analyzing"
+                asset.error_message = ""
+                db.commit()
+                try:
+                    output = analyze_drive_video(asset)
+                    job.output_json = output
+                    job.status = "completed"
+                    job.error_message = ""
+                    asset.status = "analyzed"
+                    asset.error_message = ""
+                except Exception as exc:
+                    logger.exception("Story Intelligence failed for Drive asset %s", asset.id)
+                    job.status = "failed"
+                    job.error_message = str(exc)[:1200]
+                    asset.status = "failed"
+                    asset.error_message = str(exc)[:1200]
+                job.completed_at = datetime.now(timezone.utc)
+                db.commit()
+            except Exception:
+                db.rollback()
+                logger.exception("Story Intelligence queue worker failed")
+                break
+            finally:
+                db.close()
+    finally:
+        _story_worker_lock.release()
+
+
+@app.get("/api/story/status")
+def story_status(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    source = db.get(DriveSource, 1)
+    assets = db.scalars(
+        select(DriveAsset).where(DriveAsset.source_folder_id == (source.folder_id if source else ""))
+    ).all()
+    analyses = db.scalars(select(StoryAnalysis)).all()
+    by_status = {state: sum(1 for item in analyses if item.status == state) for state in ("queued", "running", "completed", "failed")}
+    discovered = sum(1 for asset in assets if asset.status == "discovered")
+    return {
+        "configured": bool(settings.gemini_api_key.strip()),
+        "model": settings.gemini_model,
+        "total": len(assets),
+        "queue": by_status["queued"] + discovered,
+        "running": min(1, by_status["running"]),
+        "completed": by_status["completed"],
+        "failed": by_status["failed"],
+        "latest_state": next((item.status for item in sorted(analyses, key=lambda x: x.created_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)), "waiting"),
+    }
+
+
+@app.get("/api/story/results")
+def story_results(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    source = db.get(DriveSource, 1)
+    rows = db.execute(
+        select(StoryAnalysis, DriveAsset)
+        .join(DriveAsset, StoryAnalysis.drive_asset_id == DriveAsset.id)
+        .where(StoryAnalysis.status == "completed")
+        .where(DriveAsset.source_folder_id == (source.folder_id if source else ""))
+        .order_by(StoryAnalysis.completed_at.desc())
+        .limit(50)
+    ).all()
+    return [{
+        "id": analysis.id,
+        "filename": asset.filename,
+        "completed_at": analysis.completed_at.isoformat() if analysis.completed_at else None,
+        "analysis": analysis.output_json or {},
+    } for analysis, asset in rows]
+
+
+@app.post("/api/story/process")
+def start_story_processing(background_tasks: BackgroundTasks, db: Session = Depends(get_db),
+                           x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    if not settings.gemini_api_key.strip():
+        raise HTTPException(503, "Gemini API is not configured. Add GEMINI_API_KEY in Railway Variables.")
+    if db.scalars(select(StoryAnalysis).where(StoryAnalysis.status == "running")).first():
+        return {"state": "running", "queued": db.query(StoryAnalysis).filter(StoryAnalysis.status == "queued").count(),
+                "message": "One video is already being analyzed. The single-worker queue will continue in order."}
+    source = db.get(DriveSource, 1)
+    if not source or not source.folder_id:
+        raise HTTPException(409, "Save a Google Drive source folder before starting Story Intelligence.")
+    assets = db.scalars(
+        select(DriveAsset).where(DriveAsset.source_folder_id == source.folder_id)
+        .where(DriveAsset.status == "discovered").order_by(DriveAsset.last_seen_at.asc())
+    ).all()
+    added = 0
+    for asset in assets:
+        existing = db.scalars(select(StoryAnalysis).where(StoryAnalysis.drive_asset_id == asset.id)).first()
+        if not existing:
+            db.add(StoryAnalysis(drive_asset_id=asset.id, status="queued"))
+            asset.status = "queued"
+            added += 1
+    db.commit()
+    queued = db.query(StoryAnalysis).filter(StoryAnalysis.status == "queued").count()
+    if queued:
+        background_tasks.add_task(_run_story_queue)
+    return {"state": "queued" if queued else "empty", "queued": queued, "added": added,
+            "message": "Videos will be handed to AIS Story Intelligence and analyzed one at a time." if queued
+            else "There are no new discovered videos in the selected Drive folder."}
 
 
 @app.post("/api/drive/worker/run")
