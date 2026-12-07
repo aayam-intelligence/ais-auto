@@ -402,12 +402,17 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
     min-height: 117.6470588vh;
   }
 }
+
+/* Minimal global header: theme control only, aligned to the upper-right */
+.top.theme-only{justify-content:flex-end;align-items:center;min-height:42px;margin-bottom:14px;padding:0 2px}
+.top.theme-only .top-actions{width:auto;margin-left:auto;justify-content:flex-end}
+.visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 </style></head>
 <body><div class="ambient" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><div class="orb three"></div></div><div class="cursor-glow" aria-hidden="true"></div><div class="shell">
 <aside class="sidebar"><div class="brand">AIT</div><div class="brand-sub">AAYAM INTELLIGENCE<br>TECHNOLOGIES</div>
 <nav class="nav"><button data-tab="overview">◈ &nbsp; Overview</button><button class="active" data-tab="autopilot">◉ &nbsp; Autopilot</button><button data-tab="manual">＋ &nbsp; Manual Publishing</button><button data-tab="queue">▤ &nbsp; Publishing Queue</button><button data-tab="library">▣ &nbsp; Content Library</button><button data-tab="settings">⚙ &nbsp; Settings</button></nav>
 <div class="side-foot">AIS AUTO · YOUTUBE PUBLISHING<br>Independent publishing workspace<br><span id="version">LIQUID GLASS INTERFACE</span></div></aside>
-<main class="main"><header class="top"><div><div class="eyebrow">Publishing workspace</div><h1 id="heading">Autopilot</h1><div class="muted">A calm, precise view of your publishing operations.</div></div><div class="top-actions"><select class="theme-select" id="themeSelect" aria-label="Choose dashboard theme"><option value="luxury">Luxury Mode</option><option value="dark">Dark Mode</option><option value="light">Light Mode</option></select><div class="status" id="mode">● DRY RUN MODE</div></div></header>
+<main class="main"><header class="top theme-only"><h1 id="heading" class="visually-hidden">Dashboard</h1><div class="top-actions"><select class="theme-select" id="themeSelect" aria-label="Choose dashboard theme"><option value="luxury">Luxury Mode</option><option value="dark">Dark Mode</option><option value="light">Light Mode</option></select></div></header>
 <section class="section" id="overview"><div class="grid">
 <div class="card span3"><h3>Publishing mode</h3><div class="metric" id="mMode">DRY RUN</div><div class="muted">No live uploads</div></div>
 <div class="card span3"><h3>Autopilot</h3><div class="metric" id="mAuto">OFF</div><div class="muted">Owner controlled</div></div>
@@ -417,21 +422,13 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 <div class="card span5"><h2>System status</h2><div class="setting-line row"><span class="muted">API service</span><span class="pill" id="apiState">Checking</span></div><div class="setting-line row"><span class="muted">YouTube OAuth</span><span class="pill">Not connected</span></div><div class="setting-line row"><span class="muted">Owner access</span><span class="pill" id="ownerState">Not configured</span></div></div>
 </section>
 <section class="section active" id="autopilot">
-<div class="grid auto-workspace auto-workspace-v2">
-<div class="card span12 auto-hero auto-hero-premium auto-hero-v2">
- <div class="auto-hero-top">
-  <div class="auto-hero-copy"><div class="eyebrow">AIS AUTO · AUTONOMOUS PUBLISHING WORKSPACE</div><h2>Autopilot Operations</h2><p class="note">A complete command workspace for content, metadata, scheduling, safe publishing control and execution intelligence.</p><div class="auto-hero-tags"><span class="auto-hero-tag"><i></i> MANUAL CONTROL</span><span class="auto-hero-tag">DRY-RUN VALIDATION</span><span class="auto-hero-tag">LIVE UPLOAD LOCKED</span></div></div>
-  <div class="auto-orbit-scene" aria-hidden="true"><div class="auto-orbit auto-orbit-a"></div><div class="auto-orbit auto-orbit-b"></div><div class="auto-orbit auto-orbit-c"></div><div class="auto-orbit-core"><span>AIT</span><small>AIS AUTO</small></div><div class="auto-orbit-node node-one"></div><div class="auto-orbit-node node-two"></div><div class="auto-orbit-node node-three"></div></div>
-  <span class="pill auto-safety-pill" id="autoSafety">SAFE MODE · LIVE LOCKED</span>
- </div>
- <div class="auto-hero-flow" aria-label="Publishing workflow overview"><div><span>01</span><b>Content intake</b><small>Source & availability</small></div><i aria-hidden="true"></i><div><span>02</span><b>Metadata review</b><small>Owner approval</small></div><i aria-hidden="true"></i><div><span>03</span><b>Queue & schedule</b><small>Readiness & timing</small></div><i aria-hidden="true"></i><div><span>04</span><b>Safe execution</b><small>Manual dry-run</small></div></div>
- <div class="auto-kpis">
-  <div><small>QUEUE WAITING</small><b id="autoQueued">0</b></div><div><small>IN PROCESS</small><b id="autoProcessing">0</b></div><div><small>COMPLETED DRY RUNS</small><b id="autoCompleted">0</b></div><div><small>FAILED / BLOCKED</small><b id="autoFailed">0</b></div>
- </div>
+<div hidden aria-hidden="true">
+<h1 id="heading">Autopilot</h1><span id="mode">DRY RUN MODE</span>
+<span id="autoMode">DRY RUN</span><span id="autoSafety"></span>
+<span id="autoQueued">0</span><span id="autoProcessing">0</span><span id="autoCompleted">0</span><span id="autoFailed">0</span><span id="queueCount">0</span>
+<span id="activeProgressLabel"></span><span id="activeProgressPct"></span><span id="activeProgressBar"></span><span id="activeElapsed"></span><span id="activeEta"></span><span id="activeStage"></span><span id="activeJobId"></span><span id="overviewState"></span><div id="autoPipeline"></div><div id="autoQueue"></div><div id="autoActivity"></div><div id="autoMsg"></div><button id="runWorkerBtn" type="button"></button>
 </div>
-
-<div hidden aria-hidden="true"><span id="autoMode">DRY RUN</span><span id="queueCount">QUEUE</span><div id="autoMsg"></div><div id="autoQueue"></div><div id="autoActivity"></div><button id="runWorkerBtn" type="button">Start Process</button></div>
-</div></section>
+</section>
 <section class="section" id="manual"><div class="grid workspace-grid">
 <div class="card span12 workspace-intro"><div><div class="eyebrow">MANUAL WORKSPACE · OWNER CONTROLLED</div><h2>Prepare & approve content</h2><p class="note">Upload your source video, complete its metadata, review it, and explicitly approve it before adding a schedule.</p></div><span class="pill">NO AUTO-PUBLISH</span></div>
 <div class="card span4"><div class="step-head"><span>01</span><div><h3>Source upload</h3><small>MP4 · MOV · M4V · WEBM · max 2 GB</small></div></div><label>Choose video file</label><input type="file" id="video" accept=".mp4,.mov,.m4v,.webm,video/*"><div id="fileInfo" class="file-info">No file selected</div><label>Owner API token</label><input id="token" type="password" autocomplete="off" placeholder="Enter configured AIS_OWNER_TOKEN"><button class="btn block-btn" id="uploadBtn" onclick="uploadVideo()">Upload source video</button><div class="upload-track"><i id="uploadProgress"></i></div><div id="uploadMsg" class="toast"></div></div>
@@ -449,7 +446,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 <div class="card span12 workspace-intro"><div><div class="eyebrow">SYSTEM PREFERENCES · READ-ONLY SAFETY</div><h2>Settings & connections</h2><p class="note">Inspect runtime configuration and service health. Production secrets and publishing controls remain managed securely in Railway.</p></div><button class="btn secondary" onclick="loadSettings()">Refresh system status</button></div>
 <div class="card span7"><h2>Runtime configuration</h2><div class="setting-line row"><span class="muted">Publishing platform</span><b id="setPlatform">YouTube</b></div><div class="setting-line row"><span class="muted">Publishing mode</span><b id="setMode">Checking…</b></div><div class="setting-line row"><span class="muted">Automatic publishing</span><b id="setAuto">Checking…</b></div><div class="setting-line row"><span class="muted">Live upload</span><b id="setLive">Checking…</b></div><div class="setting-line row"><span class="muted">Default privacy</span><b id="setPrivacy">Checking…</b></div><div class="setting-line row"><span class="muted">Scheduler</span><b id="setScheduler">Checking…</b></div><div class="setting-line row"><span class="muted">Owner authorization</span><b id="setOwner">Checking…</b></div><div class="setting-line row"><span class="muted">Storage directory</span><b id="setStorage">Checking…</b></div><div class="setting-line row"><span class="muted">Dashboard theme</span><b id="themeLabel">Luxury Mode</b></div></div>
 <div class="card span5"><h2>Connection health</h2><div class="setting-line row"><span class="muted">API service</span><b id="setApi">Checking…</b></div><div class="setting-line row"><span class="muted">Database</span><b id="setDatabase">Checking…</b></div><div class="setting-line row"><span class="muted">Storage mount</span><b id="setStorageHealth">Checking…</b></div><div class="setting-line row"><span class="muted">YouTube OAuth</span><b>Not connected</b></div><div class="notice">YouTube OAuth integration is deferred. Never enter API keys or OAuth secrets in this dashboard or in chat. Configure them only through the secure Railway environment settings.</div></div>
-<div class="card span12"><h2>Appearance</h2><p class="note">Choose the visual theme for this browser. This preference is saved locally and does not change server configuration.</p><div class="theme-options"><button class="btn secondary" onclick="setTheme('luxury')">Luxury Glass</button><button class="btn secondary" onclick="setTheme('light')">Clean Light</button><button class="btn secondary" onclick="setTheme('dark')">Dark Mode</button></div></div>
+
 </div></section></main></div>
 <script>
 const $=id=>document.getElementById(id);let jobs=[];
@@ -473,7 +470,7 @@ function switchSection(next,b){
  $('heading').textContent=b?b.textContent.trim():next;
  if(next==='queue')loadJobs();
  if(next==='library')loadContent();
- if(next==='autopilot'){loadAutopilot();initAutopilotMotion()}
+ if(next==='autopilot'){}
  if(next==='settings')loadSettings();
  if(next==='overview'){loadStatus();loadJobs()}
 }
@@ -558,6 +555,6 @@ function renderAutoLogbook(){
  host.innerHTML=items.length?items.map(j=>{const r=j.result||{},logs=Array.isArray(r.logs)?r.logs:[],stages=Array.isArray(r.stages)?r.stages:[];return '<details class="auto-log-entry"><summary><i class="auto-log-dot '+escapeHtml(j.status)+'"></i><span><b>'+escapeHtml(String(j.id).slice(0,12))+' · '+escapeHtml(j.platform||'YouTube')+'</b><small>'+escapeHtml(String(j.status||'queued').toUpperCase())+' · '+escapeHtml(fmtTime(j.created_at))+' · '+logs.length+' log events</small></span><span class="pill">'+jobPct(j)+'%</span></summary><div class="auto-log-entry-body"><div class="auto-job-meta"><span>Scheduled '+escapeHtml(fmtTime(j.scheduled_at))+'</span><span>Elapsed '+fmtDuration(r.elapsed_seconds)+'</span><span>ETA '+(r.estimated_remaining_seconds==null?'—':fmtDuration(r.estimated_remaining_seconds))+'</span></div><div class="auto-stage-list">'+(stages.length?stages.map(stageMarkup).join(''):'<p class="note">No stage telemetry recorded for this job.</p>')+'</div><div class="auto-log-lines">'+(logs.length?logs.map(x=>'<div class="auto-log-line"><time>'+escapeHtml(fmtTime(x.time))+'</time><span><b>'+escapeHtml(String(x.level||'info').toUpperCase())+'</b> · '+escapeHtml(x.message||'')+'</span></div>').join(''):'<span class="muted">No execution log entries recorded.</span>')+'</div></div></details>'}).join(''):'<div class="empty">No execution records match this filter.</div>';
 }
 
-window.addEventListener('load',()=>{initMotion();initAutopilotMotion();['overview','library','metadata','scheduler','control','logs'].forEach(kind=>refreshAutopilotWorkspace(kind))},{once:true});
+window.addEventListener('load',()=>{initMotion()},{once:true});
 loadStatus();loadJobs();loadSettings();
 </script></body></html>
