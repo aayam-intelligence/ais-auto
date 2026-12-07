@@ -70,7 +70,7 @@ def analyze_drive_video(asset) -> dict[str, Any]:
         # Send bounded, independently acknowledged chunks. A single multi-GB
         # streaming POST is more vulnerable to long-lived TLS EOFs on hosted networks.
         upload_session = requests.Session()
-        chunk_size = 4 * 1024 * 1024
+        chunk_size = 8 * 1024 * 1024
         offset = 0
         chunks = (part for part in drive_response.iter_content(chunk_size=chunk_size) if part)
         current = next(chunks, None)
