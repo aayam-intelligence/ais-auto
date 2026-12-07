@@ -13,6 +13,21 @@ Standalone publishing workspace. The current delivery phase completes the platfo
 - Worker job states and failure/blocked reporting.
 - GitHub Actions CI tests.
 
+## Google Drive Intake (first Autopilot department)
+- Google OAuth connection with read-only Drive scope.
+- Owner-selected source folder and video-only inventory scan.
+- Persistent metadata-only tracking for discovered, pending, forwarded, and failed assets.
+- Drive file bytes are not downloaded or copied into AIS AUTO storage.
+- The handover worker is installed in a safe waiting state until the owner specifies the next department and its request contract. It will not transfer files to an unknown destination.
+
+### Google Drive setup
+1. Create a Google OAuth Web application client in Google Cloud and enable the Google Drive API.
+2. Add `https://YOUR-RAILWAY-DOMAIN/api/drive/callback` to the OAuth client's authorized redirect URIs.
+3. In Railway Variables, set `GOOGLE_DRIVE_OAUTH_CLIENT_JSON` to the full client JSON, and set a strong `OAUTH_STATE_SECRET` (or reuse the configured `AIS_OWNER_TOKEN` only for OAuth state signing).
+4. Keep the `/data` persistent volume mounted. The OAuth refresh token is stored under `/data/secrets`; no video bytes are stored there.
+5. Open Autopilot, enter the existing `AIS_OWNER_TOKEN` in the Owner access token field, connect Google Drive, choose a folder, and press Sync folder.
+6. The worker remains paused until the next department is specified and its streaming handoff contract is implemented and tested.
+
 ## Deliberately deferred
 - YouTube OAuth, channel connection, credential refresh, and live uploads.
 - External social platform integrations.
