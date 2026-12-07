@@ -16,3 +16,23 @@ class PublishJob(Base):
  id:Mapped[str]=mapped_column(String(36),primary_key=True,default=lambda:str(uuid.uuid4())); content_id:Mapped[str]=mapped_column(ForeignKey('content_items.id'),index=True)
  platform:Mapped[str]=mapped_column(String(30),default='youtube'); scheduled_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True); status:Mapped[str]=mapped_column(String(30),default='queued'); result_json:Mapped[dict]=mapped_column(JSON,default=dict)
  created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow); content=relationship('Content',back_populates='jobs')
+
+class DriveSource(Base):
+ __tablename__='drive_sources'
+ id:Mapped[int]=mapped_column(Integer,primary_key=True,default=1)
+ folder_id:Mapped[str]=mapped_column(String(255),default='')
+ folder_name:Mapped[str]=mapped_column(String(500),default='')
+ last_synced_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+ created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+class DriveAsset(Base):
+ __tablename__='drive_assets'
+ id:Mapped[str]=mapped_column(String(36),primary_key=True,default=lambda:str(uuid.uuid4()))
+ drive_file_id:Mapped[str]=mapped_column(String(255),unique=True,index=True)
+ filename:Mapped[str]=mapped_column(String(500))
+ mime_type:Mapped[str]=mapped_column(String(150),default='video/*')
+ file_size:Mapped[int]=mapped_column(Integer,default=0)
+ modified_at:Mapped[str]=mapped_column(String(80),default='')
+ status:Mapped[str]=mapped_column(String(30),default='discovered')
+ last_seen_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+ forwarded_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+ error_message:Mapped[str]=mapped_column(Text,default='')
