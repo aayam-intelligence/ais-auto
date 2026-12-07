@@ -645,7 +645,8 @@ def start_story_processing(background_tasks: BackgroundTasks, db: Session = Depe
         raise HTTPException(409, "Save a Google Drive source folder before starting Story Intelligence.")
     assets = db.scalars(
         select(DriveAsset).where(DriveAsset.source_folder_id == source.folder_id)
-        .where(DriveAsset.status == "discovered").order_by(DriveAsset.last_seen_at.asc())
+        .where(DriveAsset.status.in_({"discovered", "failed"}))
+        .order_by(DriveAsset.last_seen_at.asc())
     ).all()
     added = 0
     for asset in assets:
@@ -653,6 +654,14 @@ def start_story_processing(background_tasks: BackgroundTasks, db: Session = Depe
         if not existing:
             db.add(StoryAnalysis(drive_asset_id=asset.id, status="queued"))
             asset.status = "queued"
+            added += 1
+        elif existing.status == "failed":
+            # An explicit Analyze Queue click is the user's request to retry failed items.
+            existing.status = "queued"
+            existing.error_message = ""
+            existing.completed_at = None
+            asset.status = "queued"
+            asset.error_message = ""
             added += 1
     db.commit()
     queued = db.query(StoryAnalysis).filter(StoryAnalysis.status == "queued").count()
