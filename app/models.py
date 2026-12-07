@@ -50,15 +50,16 @@ class StoryAnalysis(Base):
  completed_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
 
 
-class ThumbnailAsset(Base):
- __tablename__='thumbnail_assets'
+class ThumbnailReview(Base):
+ __tablename__='thumbnail_reviews'
  id:Mapped[str]=mapped_column(String(36),primary_key=True,default=lambda:str(uuid.uuid4()))
  story_analysis_id:Mapped[str]=mapped_column(ForeignKey('story_analyses.id'),unique=True,index=True)
  drive_asset_id:Mapped[str]=mapped_column(ForeignKey('drive_assets.id'),index=True)
  status:Mapped[str]=mapped_column(String(30),default='queued',index=True)
- image_path:Mapped[str]=mapped_column(String(1200),default='')
- mime_type:Mapped[str]=mapped_column(String(100),default='image/png')
- model:Mapped[str]=mapped_column(String(120),default='')
+ images_json:Mapped[list]=mapped_column(JSON,default=list)
+ final_image_path:Mapped[str]=mapped_column(String(1200),default='')
+ final_image_mime:Mapped[str]=mapped_column(String(100),default='')
  error_message:Mapped[str]=mapped_column(Text,default='')
  created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
  completed_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+ approved_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
