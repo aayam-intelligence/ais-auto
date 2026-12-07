@@ -31,7 +31,7 @@ Standalone publishing workspace. The current delivery phase completes the platfo
 ## Deliberately deferred
 - YouTube OAuth, channel connection, credential refresh, and live uploads.
 - External social platform integrations.
-- AutoClip, Highlighter, audio/video analysis, and Google Drive ingestion.
+- AutoClip, Highlighter, audio/video analysis, and the next-department streaming adapter.
 
 ## Safe defaults
 - `PUBLISH_MODE=dry_run`
