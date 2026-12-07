@@ -6,15 +6,16 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, Depends, HTTPException, Header, UploadFile, File
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Depends, HTTPException, Header, UploadFile, File, Request
+from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import Base, engine, get_db, SessionLocal
-from app.models import Content, PublishJob
+from app.models import Content, PublishJob, DriveSource, DriveAsset
+from app.services.google_drive import (make_flow, signed_state, verify_state, save_credentials, get_credentials, drive_service, list_folders, validate_folder, list_video_files)
 from app.services.worker import process_due_jobs, run_dry_run
 
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024
@@ -95,6 +96,10 @@ class Schedule(BaseModel):
     scheduled_at: datetime | None = None
 
 
+class DriveFolderSelection(BaseModel):
+    folder_id: str = Field(min_length=5, max_length=255)
+
+
 @app.get("/", include_in_schema=False)
 def dashboard():
     return FileResponse("app/dashboard.html")
@@ -128,6 +133,11 @@ def status():
         "owner_auth_configured": bool(settings.ais_owner_token),
         "storage_dir_configured": bool(settings.storage_dir),
         "drive_cleanup": False,
+        "google_drive": {
+            "oauth_client_configured": bool(settings.google_drive_oauth_client_json or Path(settings.google_drive_oauth_client_file).is_file()),
+            "connected": get_credentials() is not None,
+            "handoff_ready": bool(settings.drive_handoff_url),
+        },
     }
 
 
@@ -310,3 +320,175 @@ def worker_run(db: Session = Depends(get_db),
     if settings.publish_mode != "dry_run":
         raise HTTPException(409, "Worker is locked outside dry-run until the final YouTube integration phase")
     return process_due_jobs(db, credentials_provider=None, limit=20)
+
+
+
+# Google Drive Intake — metadata-only inventory; video bytes are never written locally.
+@app.post("/api/drive/connect")
+def drive_connect(request: Request, x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    try:
+        state = signed_state()
+        redirect_uri = str(request.base_url).rstrip("/") + "/api/drive/callback"
+        flow = make_flow(redirect_uri, state=state)
+        url, _ = flow.authorization_url(access_type="offline", include_granted_scopes="true", prompt="consent")
+        return {"authorization_url": url}
+    except Exception as exc:
+        raise HTTPException(503, str(exc))
+
+
+@app.get("/api/drive/callback")
+def drive_callback(request: Request, state: str = "", code: str = "", error: str = ""):
+    if error:
+        return RedirectResponse(url="/?drive_error=authorization_denied#autopilot", status_code=303)
+    if not state or not code or not verify_state(state):
+        return RedirectResponse(url="/?drive_error=invalid_oauth_state#autopilot", status_code=303)
+    try:
+        redirect_uri = str(request.base_url).rstrip("/") + "/api/drive/callback"
+        flow = make_flow(redirect_uri, state=state)
+        flow.fetch_token(authorization_response=str(request.url))
+        save_credentials(flow.credentials)
+        return RedirectResponse(url="/?drive_connected=1#autopilot", status_code=303)
+    except Exception:
+        return RedirectResponse(url="/?drive_error=oauth_callback_failed#autopilot", status_code=303)
+
+
+@app.get("/api/drive/status")
+def drive_status(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    source = db.get(DriveSource, 1)
+    credentials = get_credentials()
+    connected = False
+    if credentials:
+        try:
+            drive_service().files().get(fileId="root", fields="id").execute()
+            connected = True
+        except Exception:
+            connected = False
+    rows = db.scalars(select(DriveAsset)).all()
+    counts = {
+        "total": len(rows),
+        "pending": sum(1 for x in rows if x.status in {"discovered", "pending"}),
+        "forwarded": sum(1 for x in rows if x.status == "forwarded"),
+        "failed": sum(1 for x in rows if x.status == "failed"),
+    }
+    return {
+        "connected": connected,
+        "oauth_client_configured": bool(settings.google_drive_oauth_client_json or Path(settings.google_drive_oauth_client_file).is_file()),
+        "folder": {"id": source.folder_id, "name": source.folder_name} if source and source.folder_id else None,
+        "last_synced_at": source.last_synced_at.isoformat() if source and source.last_synced_at else None,
+        "counts": counts,
+        "handoff_ready": bool(settings.drive_handoff_url),
+        "worker_state": "waiting_destination" if not settings.drive_handoff_url else "ready_for_destination_validation",
+    }
+
+
+@app.get("/api/drive/folders")
+def drive_folders(x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    try:
+        return {"folders": list_folders()}
+    except Exception as exc:
+        raise HTTPException(503, str(exc))
+
+
+@app.put("/api/drive/folder")
+def drive_select_folder(body: DriveFolderSelection, db: Session = Depends(get_db),
+                        x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    try:
+        folder = validate_folder(body.folder_id)
+    except Exception as exc:
+        raise HTTPException(400, str(exc))
+    source = db.get(DriveSource, 1)
+    if not source:
+        source = DriveSource(id=1, folder_id=folder["id"], folder_name=folder["name"])
+        db.add(source)
+    else:
+        source.folder_id, source.folder_name = folder["id"], folder["name"]
+        source.last_synced_at = None
+    db.commit()
+    return {"selected": True, "folder": {"id": folder["id"], "name": folder["name"]}}
+
+
+@app.post("/api/drive/sync")
+def drive_sync(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    source = db.get(DriveSource, 1)
+    if not source or not source.folder_id:
+        raise HTTPException(409, "Select a Google Drive folder first")
+    try:
+        files = list_video_files(source.folder_id)
+    except Exception as exc:
+        raise HTTPException(503, str(exc))
+    now = datetime.now(timezone.utc)
+    for item in files:
+        row = db.scalars(select(DriveAsset).where(DriveAsset.drive_file_id == item["id"])).first()
+        if not row:
+            row = DriveAsset(drive_file_id=item["id"], filename=item.get("name", "Untitled video"),
+                             mime_type=item.get("mimeType", "video/*"), file_size=int(item.get("size") or 0),
+                             modified_at=item.get("modifiedTime", ""), status="discovered", last_seen_at=now)
+            db.add(row)
+        else:
+            row.filename = item.get("name", row.filename)
+            row.file_size = int(item.get("size") or row.file_size or 0)
+            row.modified_at = item.get("modifiedTime", row.modified_at)
+            row.last_seen_at = now
+    source.last_synced_at = now
+    db.commit()
+    rows = db.scalars(select(DriveAsset)).all()
+    return {
+        "scanned": len(files),
+        "counts": {
+            "total": len(rows),
+            "pending": sum(1 for x in rows if x.status in {"discovered", "pending"}),
+            "forwarded": sum(1 for x in rows if x.status == "forwarded"),
+            "failed": sum(1 for x in rows if x.status == "failed"),
+        },
+        "last_synced_at": now.isoformat(),
+        "message": "Drive inventory refreshed. Video content was not downloaded or copied.",
+    }
+
+
+@app.get("/api/drive/assets")
+def drive_assets(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    rows = db.scalars(select(DriveAsset).order_by(DriveAsset.last_seen_at.desc()).limit(100)).all()
+    return [{
+        "id": x.id, "drive_file_id": x.drive_file_id, "filename": x.filename,
+        "mime_type": x.mime_type, "size": x.file_size, "modified_at": x.modified_at,
+        "status": x.status, "forwarded_at": x.forwarded_at.isoformat() if x.forwarded_at else None,
+        "error": x.error_message,
+    } for x in rows]
+
+
+@app.post("/api/drive/worker/run")
+def drive_worker_run(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    source = db.get(DriveSource, 1)
+    if not source or not source.folder_id:
+        raise HTTPException(409, "Select a Google Drive folder before starting the worker")
+    if not settings.drive_handoff_url:
+        return {
+            "state": "waiting_destination",
+            "scanned": False,
+            "message": "Worker is installed but safely paused: the next department endpoint has not been selected. No video was downloaded, copied, or moved.",
+        }
+    return {
+        "state": "destination_adapter_pending",
+        "scanned": False,
+        "message": "Destination URL is configured, but the next department handoff contract must be confirmed before any file transfer is enabled.",
+    }
+
+
+@app.post("/api/drive/worker/stop")
+def drive_worker_stop(x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    return {"state": "idle", "message": "No background Drive worker is running."}
+
+
+@app.post("/api/drive/disconnect")
+def drive_disconnect(x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    Path(settings.google_drive_token_file).unlink(missing_ok=True)
+    return {"disconnected": True}
