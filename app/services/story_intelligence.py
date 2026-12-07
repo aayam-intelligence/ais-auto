@@ -67,23 +67,94 @@ def analyze_drive_video(asset) -> dict[str, Any]:
         if not upload_url:
             raise RuntimeError("Gemini did not return a resumable upload URL")
 
-        def chunks():
-            for chunk in drive_response.iter_content(chunk_size=8 * 1024 * 1024):
-                if chunk:
-                    yield chunk
+        # Send bounded, independently acknowledged chunks. A single multi-GB
+        # streaming POST is more vulnerable to long-lived TLS EOFs on hosted networks.
+        upload_session = requests.Session()
+        chunk_size = 4 * 1024 * 1024
+        offset = 0
 
-        upload_headers = {
-            "X-Goog-Upload-Offset": "0",
-            "X-Goog-Upload-Command": "upload, finalize",
-            "Content-Type": mime_type,
-        }
-        if file_size:
-            upload_headers["Content-Length"] = str(file_size)
-        uploaded = requests.post(
-            upload_url, headers=upload_headers, data=chunks(), timeout=(30, 3600)
-        )
-        uploaded.raise_for_status()
-        file_info = uploaded.json().get("file", uploaded.json())
+        def query_received_offset() -> int:
+            status = upload_session.post(
+                upload_url,
+                headers={"X-Goog-Upload-Command": "query"},
+                timeout=(30, 120),
+            )
+            status.raise_for_status()
+            return int(status.headers.get("X-Goog-Upload-Size-Received", offset))
+
+        for chunk in drive_response.iter_content(chunk_size=chunk_size):
+            if not chunk:
+                continue
+            pending = chunk
+            retries = 0
+            while pending:
+                try:
+                    part = upload_session.post(
+                        upload_url,
+                        headers={
+                            "X-Goog-Upload-Offset": str(offset),
+                            "X-Goog-Upload-Command": "upload",
+                            "Content-Type": mime_type,
+                            "Content-Length": str(len(pending)),
+                        },
+                        data=pending,
+                        timeout=(30, 300),
+                    )
+                    part.raise_for_status()
+                    offset += len(pending)
+                    pending = b""
+                    retries = 0
+                except (requests.RequestException, requests.exceptions.SSLError) as upload_error:
+                    retries += 1
+                    if retries > 4:
+                        raise RuntimeError(
+                            f"Gemini resumable upload failed after {retries - 1} retries "
+                            f"at byte {offset}: {upload_error}"
+                        ) from upload_error
+                    time.sleep(min(2 ** retries, 12))
+                    try:
+                        received = query_received_offset()
+                    except requests.RequestException:
+                        # Keep the same offset and retry the same bounded chunk.
+                        continue
+                    if received < offset or received > offset + len(pending):
+                        raise RuntimeError(
+                            f"Gemini upload offset mismatch: expected {offset}, server reports {received}"
+                        ) from upload_error
+                    accepted = received - offset
+                    offset = received
+                    pending = pending[accepted:]
+
+        # Finalize separately so a lost acknowledgement can be recovered by querying
+        # the resumable session instead of retransmitting the entire source video.
+        finalized = None
+        finalize_error = None
+        for attempt in range(1, 5):
+            try:
+                finalized = upload_session.post(
+                    upload_url,
+                    headers={
+                        "X-Goog-Upload-Offset": str(offset),
+                        "X-Goog-Upload-Command": "finalize",
+                        "Content-Length": "0",
+                    },
+                    data=b"",
+                    timeout=(30, 180),
+                )
+                finalized.raise_for_status()
+                break
+            except requests.RequestException as exc:
+                finalize_error = exc
+                if attempt == 4:
+                    raise RuntimeError(f"Gemini upload finalize failed: {exc}") from exc
+                time.sleep(min(2 ** attempt, 12))
+                # The server may have accepted finalize even if its TLS response was lost.
+                try:
+                    query_received_offset()
+                except requests.RequestException:
+                    pass
+
+        file_info = finalized.json().get("file", finalized.json())
         gemini_file_name = file_info.get("name")
         file_uri = file_info.get("uri")
         if not gemini_file_name or not file_uri:
