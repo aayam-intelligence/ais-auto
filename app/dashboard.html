@@ -11,7 +11,7 @@ function driveLog(text,level='info'){driveLogEntries.unshift({text,level,time:ne
 function driveAuth(){const token=$('driveOwnerToken')?.value||$('token')?.value||'';if(!token)throw Error('Enter the AIS_OWNER_TOKEN in the Owner access token field first');return {'X-AIS-Owner-Token':token}}
 function driveSetMessage(text,error=false){message('driveMessage',text,error)}
 function driveSetConnection(connected){$('driveConnectionBadge').textContent=connected?'Connected':'Not Connected';$('driveConnectionHint').textContent=connected?'Google Drive account authorized':'Google Drive connection required';$('driveAccountText').textContent=connected?'Account access verified':'Not connected';$('drivePulse').classList.toggle('connected',connected);$('driveOAuthLabel').textContent=connected?'CONNECTED':'NOT CONNECTED';$('driveConnectBtn').disabled=connected;$('driveDisconnectBtn').disabled=!connected;$('driveLoadFoldersBtn').disabled=!connected}
-function driveRenderCounts(c={}){$('driveTotalCount').textContent=c.total??0;$('drivePendingCount').textContent=c.pending??0;$('driveForwardedCount').textContent=c.forwarded??0;$('driveFailedCount').textContent=c.failed??0}
+function driveRenderCounts(c={}){$('driveTotalCount').textContent=c.total??0;$('driveImportedCount').textContent=c.imported??c.forwarded??0;$('driveQueueCount').textContent=c.pending??c.queue??0;$('driveActiveCount').textContent=c.active??0;$('driveProgressPct').textContent=(c.progress??0)+'%';$('driveProgressBar').style.width=Math.max(0,Math.min(100,Number(c.progress)||0))+'%';$('driveProcessingText').textContent=c.stage||'Waiting for Google Drive connection';$('driveLiveBadge').textContent=c.active?'Live':'Idle'}
 async function loadDriveWorkspace(){try{const d=await api('/api/drive/status',{headers:driveAuth()});driveSetConnection(!!d.connected);if(!d.oauth_client_configured){$('driveConnectionHint').textContent='Google OAuth setup required in Railway';$('driveOAuthLabel').textContent='SETUP REQUIRED';$('driveConnectBtn').disabled=true}else if(!d.connected){$('driveConnectBtn').disabled=false}driveRenderCounts(d.counts);$('driveFolderName').textContent=d.folder?.name||'No folder selected';$('driveFolderId').textContent=d.folder?.id||'—';$('driveLastSync').textContent=d.last_synced_at?fmtTime(d.last_synced_at):'Not synced yet';$('driveSyncBtn').disabled=!d.connected||!d.folder;$('driveWorkerBadge').textContent=d.handoff_ready?'DESTINATION CHECK REQUIRED':'WAITING FOR DESTINATION';$('driveWorkerState').textContent=d.handoff_ready?'Destination adapter needs contract validation':'Worker idle · destination pending';$('driveWorkerDescription').textContent=d.handoff_ready?'Destination URL exists, but the handoff format still needs owner confirmation.':'The next department has not been selected. No video will be downloaded, copied, or moved.';$('driveWorkerStartBtn').disabled=true;$('driveWorkerStopBtn').disabled=true;if(d.connected&&d.folder)await loadDriveAssets();else $('driveAssetsList').innerHTML='<div class="empty">Connect Google Drive and select a source folder to view video clips.</div>'}catch(e){driveSetConnection(false);driveSetMessage(e.message,true)}}
 async function connectDrive(){try{const d=await api('/api/drive/connect',{method:'POST',headers:driveAuth()});if(!d.authorization_url)throw Error('Google authorization URL was not returned');driveLog('Opening secure Google OAuth authorization');window.location.href=d.authorization_url}catch(e){driveSetMessage(e.message,true);driveLog(e.message,'error')}}
 async function disconnectDrive(){try{await api('/api/drive/disconnect',{method:'POST',headers:driveAuth()});driveSetConnection(false);driveSetMessage('Google Drive disconnected.');driveLog('Google Drive account disconnected');await loadDriveWorkspace()}catch(e){driveSetMessage(e.message,true)}}
@@ -497,6 +497,23 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 }
 @media(prefers-reduced-motion:reduce){.drive-compact-workspace{animation:none}}
 
+
+/* Google Drive Import — reference-matched composition, AIS light-blue/white crystal glass */
+.drive-import-shell{display:grid;gap:14px;max-width:100%;animation:driveImportEnter .7s cubic-bezier(.2,.75,.25,1) both}
+.drive-import-hero{position:relative;overflow:hidden;padding:clamp(18px,2.4vw,28px);border:1px solid rgba(120,159,193,.28);border-top-color:rgba(255,255,255,.98);border-radius:26px;background:linear-gradient(135deg,rgba(255,255,255,.92),rgba(233,246,255,.82) 52%,rgba(218,239,253,.72));backdrop-filter:blur(30px) saturate(190%);-webkit-backdrop-filter:blur(30px) saturate(190%);box-shadow:0 24px 58px -30px rgba(69,121,163,.32),inset 0 1px 0 rgba(255,255,255,.98),inset 0 -1px 0 rgba(125,170,207,.12)}
+.drive-import-hero:before{content:"";position:absolute;inset:-60% auto auto 35%;width:55%;height:150%;background:radial-gradient(ellipse,rgba(255,255,255,.78),transparent 68%);pointer-events:none;animation:driveGlassSheen 9s ease-in-out infinite alternate}
+.drive-import-heading,.drive-import-connection,.drive-import-metrics,.drive-import-progress,.drive-import-processing{position:relative;z-index:1}
+.drive-import-heading{display:flex;align-items:center;gap:16px}.drive-import-icon{width:54px;height:54px;display:grid;place-items:center;border-radius:17px;color:#4e9fe0;font-size:34px;background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(213,237,255,.75));border:1px solid rgba(115,168,210,.26);box-shadow:0 10px 24px rgba(75,132,179,.16),inset 0 1px 0 #fff}
+.drive-import-title{min-width:0}.drive-import-title h2{margin:0;font:600 clamp(23px,3vw,31px) Inter,sans-serif;letter-spacing:-.8px;color:#182b3e}.drive-import-title p{margin:6px 0 0;color:#71879c;font-size:13px}
+.drive-import-connection{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:12px 14px;border:1px solid rgba(130,165,196,.22);border-radius:16px;background:rgba(255,255,255,.66);box-shadow:inset 0 1px rgba(255,255,255,.9),0 8px 20px rgba(83,129,165,.07)}.drive-import-status{display:flex;align-items:center;gap:11px;color:#253a4f;font-size:13px}.drive-import-status .drive-pulse{flex:0 0 9px}.drive-import-status b{font-weight:700}.drive-import-connection .btn{white-space:nowrap}
+.drive-import-divider{height:1px;margin:20px 0 17px;background:linear-gradient(90deg,transparent,rgba(111,153,187,.38),transparent)}
+.drive-import-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.drive-import-metric{min-width:0;min-height:104px;display:grid;align-content:center;justify-items:center;gap:7px;padding:12px 8px;border:1px solid rgba(129,165,196,.18);border-radius:18px;background:linear-gradient(145deg,rgba(255,255,255,.83),rgba(225,241,253,.67));box-shadow:0 9px 22px rgba(79,128,167,.08),inset 0 1px 0 rgba(255,255,255,.95);transition:transform .28s ease,box-shadow .28s ease}.drive-import-metric:hover{transform:translateY(-3px);box-shadow:0 15px 28px rgba(79,128,167,.14),inset 0 1px 0 #fff}.drive-import-metric b{font:600 clamp(26px,3.5vw,36px) Inter,sans-serif;letter-spacing:-1px;color:#263f57;font-variant-numeric:tabular-nums}.drive-import-metric span{font-size:12px;color:#71869a}
+.drive-import-progress{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:13px;margin-top:20px}.drive-import-progress-track{height:11px;overflow:hidden;border-radius:99px;background:rgba(112,148,179,.2);box-shadow:inset 0 1px 3px rgba(60,94,122,.1)}.drive-import-progress-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#75c9f3,#62d4b4);box-shadow:0 0 18px rgba(93,196,191,.32);transition:width .55s cubic-bezier(.2,.75,.25,1)}.drive-import-progress>b{font:700 20px Inter,sans-serif;color:#4eafaa;font-variant-numeric:tabular-nums}
+.drive-import-processing{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;color:#61798f}.drive-import-processing-label{display:flex;align-items:center;gap:10px;font-size:14px}.drive-import-processing-label>i{font-style:normal;color:#48b99e;font-size:22px}.drive-import-live{padding:8px 13px;border-radius:99px;color:#4e9f8b;background:rgba(93,207,177,.15);font-size:11px;font-weight:700;letter-spacing:.3px}
+.drive-import-details{overflow:hidden;border:1px solid rgba(125,163,195,.25);border-radius:21px;background:linear-gradient(145deg,rgba(255,255,255,.88),rgba(235,246,255,.76));backdrop-filter:blur(24px) saturate(175%);-webkit-backdrop-filter:blur(24px) saturate(175%);box-shadow:0 15px 38px -25px rgba(67,117,157,.28),inset 0 1px rgba(255,255,255,.96)}.drive-import-details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:19px 22px;cursor:pointer;user-select:none;color:#263d53;font-size:19px;font-weight:650}.drive-import-details>summary::-webkit-details-marker{display:none}.drive-import-details>summary>span{display:flex;align-items:center;gap:13px;color:#7890a5;font-size:13px;font-weight:500}.drive-import-details>summary>span i{font-size:25px;font-style:normal;color:#5b9ecb;transition:transform .25s ease}.drive-import-details[open]>summary>span i{transform:rotate(180deg)}.drive-import-details-body{padding:0 20px 20px;border-top:1px solid rgba(125,163,195,.2);animation:driveImportEnter .35s ease both}.drive-import-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}.drive-import-detail-block,.drive-import-files{min-width:0;padding:15px;border:1px solid rgba(125,163,195,.2);border-radius:16px;background:rgba(255,255,255,.62);box-shadow:inset 0 1px rgba(255,255,255,.9)}.drive-import-detail-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.drive-import-detail-head>b{font-size:12px;color:#334d64}.drive-import-detail-head>small{font-size:10px;color:#71879a}.drive-import-detail-head>small strong{color:#334d64}.drive-import-detail-block label{display:block;margin:12px 0 6px;font-size:11px;font-weight:700;color:#536d83}.drive-import-detail-block input,.drive-import-detail-block select{width:100%;min-width:0}.drive-import-detail-block .drive-compact-inline{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.drive-import-detail-block .drive-compact-inline>span:nth-child(2){display:grid;gap:3px;flex:1;min-width:100px}.drive-import-detail-block .drive-compact-inline small{font-size:10px;color:#71879a}.drive-import-files{margin-top:12px}.drive-import-files .drive-import-detail-head:not(:first-child){margin-top:18px}.drive-import-files .drive-assets-list{display:grid;gap:7px}.drive-import-files .drive-asset-row{background:rgba(244,249,254,.8)}.drive-import-files .drive-log-line{background:rgba(244,249,254,.8)}
+@keyframes driveImportEnter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@keyframes driveGlassSheen{from{transform:translateX(-12%);opacity:.35}to{transform:translateX(15%);opacity:.8}}
+@media(max-width:700px){.drive-import-shell{gap:10px}.drive-import-hero{padding:15px;border-radius:20px}.drive-import-heading{gap:11px}.drive-import-icon{width:43px;height:43px;border-radius:14px;font-size:28px}.drive-import-title h2{font-size:21px}.drive-import-title p{font-size:10px}.drive-import-connection{margin-top:14px;padding:10px;gap:8px}.drive-import-status{font-size:11px;gap:8px}.drive-import-connection .btn{font-size:10px;padding:9px 11px}.drive-import-metrics{gap:7px}.drive-import-metric{min-height:79px;padding:8px 4px;border-radius:14px}.drive-import-metric b{font-size:25px}.drive-import-metric span{font-size:10px}.drive-import-divider{margin:14px 0 12px}.drive-import-progress{margin-top:14px;gap:9px}.drive-import-progress-track{height:8px}.drive-import-progress>b{font-size:16px}.drive-import-processing{margin-top:12px}.drive-import-processing-label{font-size:11px;gap:7px}.drive-import-live{font-size:9px;padding:7px 10px}.drive-import-details{border-radius:17px}.drive-import-details>summary{padding:16px;font-size:16px}.drive-import-details>summary>span{font-size:11px}.drive-import-details-body{padding:0 11px 12px}.drive-import-detail-grid{grid-template-columns:1fr;gap:9px;margin-top:11px}.drive-import-detail-block,.drive-import-files{padding:12px}.drive-import-detail-head{flex-wrap:wrap}.drive-import-detail-block .drive-compact-folder-select{display:grid;grid-template-columns:1fr 1fr}.drive-import-detail-block .drive-compact-folder-select select{grid-column:1/-1}.drive-import-detail-block .drive-compact-selected{gap:8px;flex-wrap:wrap}.drive-import-detail-block .drive-compact-worker{align-items:stretch;flex-direction:column}.drive-import-detail-block .drive-compact-worker-actions{width:100%}.drive-import-detail-block .drive-compact-worker-actions .btn{flex:1}}
+@media(prefers-reduced-motion:reduce){.drive-import-shell,.drive-import-details-body,.drive-import-hero:before{animation:none!important}.drive-import-progress-track i,.drive-import-metric,.drive-import-details>summary>span i{transition:none!important}}
 </style></head>
 <body><div class="ambient" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><div class="orb three"></div></div><div class="cursor-glow" aria-hidden="true"></div><div class="shell">
 <aside class="sidebar"><div class="brand">AIT</div><div class="brand-sub">AAYAM INTELLIGENCE<br>TECHNOLOGIES</div>
@@ -511,48 +528,52 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 <div class="card span5"><h2>System status</h2><div class="setting-line row"><span class="muted">API service</span><span class="pill" id="apiState">Checking</span></div><div class="setting-line row"><span class="muted">YouTube OAuth</span><span class="pill">Not connected</span></div><div class="setting-line row"><span class="muted">Owner access</span><span class="pill" id="ownerState">Not configured</span></div></div>
 </section>
 <section class="section active" id="autopilot">
-<div class="drive-compact-workspace">
- <header class="drive-compact-hero card">
-  <div class="drive-compact-brand"><span class="drive-compact-icon">G</span><div><div class="eyebrow">AIS AUTO · AUTOPILOT / DEPARTMENT 01</div><h2>Google Drive Intake</h2><p>Connect your source, select a folder, and hand off original files directly — no local copy.</p></div></div>
-  <div class="drive-compact-actions"><div class="drive-compact-status"><i class="drive-pulse" id="drivePulse"></i><span><b id="driveConnectionBadge">Not Connected</b><small id="driveConnectionHint">Google Drive connection required</small></span></div><button class="btn drive-primary-action" id="driveConnectBtn" onclick="connectDrive()">Connect Drive</button></div>
+<div class="drive-import-shell">
+ <header class="drive-import-hero">
+  <div class="drive-import-heading">
+   <span class="drive-import-icon" aria-hidden="true">▱</span>
+   <div class="drive-import-title"><h2>Google Drive Import</h2><p id="driveFolderName">Gaming Videos · Folder not selected</p></div>
+  </div>
+  <div class="drive-import-connection"><span class="drive-import-status"><i class="drive-pulse" id="drivePulse"></i><b id="driveConnectionBadge">Not Connected</b></span><button class="btn drive-primary-action" id="driveConnectBtn" onclick="connectDrive()">Connect Drive</button></div>
+  <div class="drive-import-divider"></div>
+  <div class="drive-import-metrics">
+   <div class="drive-import-metric"><b id="driveTotalCount">0</b><span>Total</span></div>
+   <div class="drive-import-metric"><b id="driveImportedCount">0</b><span>Imported</span></div>
+   <div class="drive-import-metric"><b id="driveQueueCount">0</b><span>Queue</span></div>
+   <div class="drive-import-metric"><b id="driveActiveCount">0</b><span>Active</span></div>
+  </div>
+  <div class="drive-import-progress"><div class="drive-import-progress-track"><i id="driveProgressBar" style="width:0%"></i></div><b id="driveProgressPct">0%</b></div>
+  <div class="drive-import-processing"><span class="drive-import-processing-label"><i>⌁</i><span id="driveProcessingText">Waiting for Google Drive connection</span></span><span class="drive-import-live" id="driveLiveBadge">Idle</span></div>
  </header>
- <div class="drive-compact-metrics">
-  <div class="drive-compact-metric"><span>Total clips</span><b id="driveTotalCount">0</b></div>
-  <div class="drive-compact-metric"><span>Waiting</span><b id="drivePendingCount">0</b></div>
-  <div class="drive-compact-metric"><span>Forwarded</span><b id="driveForwardedCount">0</b></div>
-  <div class="drive-compact-metric"><span>Failed</span><b id="driveFailedCount">0</b></div>
- </div>
- <details class="drive-compact-panel card">
-  <summary><span class="drive-compact-step">01</span><span class="drive-compact-summary"><b>Connection & owner access</b><small>Google OAuth · Read-only Drive access</small></span><span class="pill" id="driveOAuthLabel">CHECKING</span></summary>
-  <div class="drive-compact-body">
-   <div class="drive-compact-inline"><span class="drive-google-mark">G</span><span><b>Google Drive</b><small id="driveAccountText">Checking connection…</small></span><button class="btn secondary" id="driveDisconnectBtn" onclick="disconnectDrive()" disabled>Disconnect</button></div>
-   <label for="driveOwnerToken">AIS owner access token</label><input id="driveOwnerToken" type="password" autocomplete="off" placeholder="Enter AIS_OWNER_TOKEN configured in Railway">
-   <p class="field-hint">Token stays in this browser and is sent only to your AIS AUTO service.</p>
-   <div id="driveMessage" class="toast"></div>
-  </div>
- </details>
- <details class="drive-compact-panel card">
-  <summary><span class="drive-compact-step">02</span><span class="drive-compact-summary"><b>Source folder</b><small id="driveFolderName">No folder selected</small></span><span class="pill">VIDEO SOURCE</span></summary>
-  <div class="drive-compact-body">
-   <div class="drive-compact-folder-select"><select id="driveFolderSelect" aria-label="Google Drive source folder"><option value="">Connect Drive to load folders</option></select><button class="btn secondary" id="driveLoadFoldersBtn" onclick="loadDriveFolders()" disabled>Load folders</button><button class="btn" id="driveSaveFolderBtn" onclick="saveDriveFolder()">Select</button></div>
-   <div class="drive-compact-selected"><span><small>ACTIVE FOLDER ID</small><code id="driveFolderId">—</code></span><button class="btn secondary" id="driveSyncBtn" onclick="syncDriveFolder()" disabled>↻ Sync folder</button></div>
-   <div class="drive-compact-meta"><span>Last sync <b id="driveLastSync">Not synced yet</b></span><span id="driveScanMessage">Folder inventory will appear here</span></div>
-  </div>
- </details>
- <details class="drive-compact-panel card">
-  <summary><span class="drive-compact-step">03</span><span class="drive-compact-summary"><b>Direct handover worker</b><small>Google Drive → next department · no storage or copy</small></span><span class="pill" id="driveWorkerBadge">WAITING FOR DESTINATION</span></summary>
-  <div class="drive-compact-body">
-   <div class="drive-compact-flow"><span><b>Google Drive</b><small>Original file stream</small></span><i>→</i><span><b>Next department</b><small>Owner destination pending</small></span></div>
-   <div class="drive-compact-worker"><span><b id="driveWorkerState">Worker idle · destination pending</b><small id="driveWorkerDescription">The handover destination has not been specified yet. No video will be downloaded, copied, or moved.</small></span><span class="drive-compact-worker-actions"><button class="btn" id="driveWorkerStartBtn" onclick="startDriveWorker()" disabled>Start</button><button class="btn secondary" id="driveWorkerStopBtn" onclick="stopDriveWorker()" disabled>Stop</button></span></div>
-  </div>
- </details>
- <details class="drive-compact-panel card">
-  <summary><span class="drive-compact-step">04</span><span class="drive-compact-summary"><b>Files & activity</b><small>Metadata-only inventory · connection and scan logs</small></span><span class="pill">LIVE STATUS</span></summary>
-  <div class="drive-compact-body">
-   <div class="drive-compact-list-head"><b>Discovered video clips</b><button class="btn secondary" onclick="loadDriveAssets()">Refresh</button></div>
-   <div class="drive-assets-list" id="driveAssetsList"><div class="empty">Connect Google Drive and select a source folder to view video clips.</div></div>
-   <div class="drive-compact-list-head"><b>Intake activity log</b><span class="field-hint">Latest events</span></div>
-   <div class="drive-log-list" id="driveLogs"><div class="drive-log-line"><span>●</span><p>Drive Intake initialized. Waiting for Google Drive connection.</p><time>READY</time></div></div>
+ <details class="drive-import-details">
+  <summary><b>File Details</b><span>Expand <i aria-hidden="true">⌄</i></span></summary>
+  <div class="drive-import-details-body">
+   <div class="drive-import-detail-grid">
+    <section class="drive-import-detail-block">
+     <div class="drive-import-detail-head"><b>Connection & owner access</b><span class="pill" id="driveOAuthLabel">CHECKING</span></div>
+     <div class="drive-compact-inline"><span class="drive-google-mark">G</span><span><b>Google Drive</b><small id="driveConnectionHint">Google Drive connection required</small><small id="driveAccountText">Checking connection…</small></span><button class="btn secondary" id="driveDisconnectBtn" onclick="disconnectDrive()" disabled>Disconnect</button></div>
+     <label for="driveOwnerToken">AIS owner access token</label><input id="driveOwnerToken" type="password" autocomplete="off" placeholder="Enter AIS_OWNER_TOKEN configured in Railway">
+     <p class="field-hint">Token stays in this browser and is sent only to your AIS AUTO service.</p>
+     <div id="driveMessage" class="toast"></div>
+    </section>
+    <section class="drive-import-detail-block">
+     <div class="drive-import-detail-head"><b>Source folder</b><small>Last sync <strong id="driveLastSync">Not synced yet</strong></small></div>
+     <div class="drive-compact-folder-select"><select id="driveFolderSelect" aria-label="Google Drive source folder"><option value="">Connect Drive to load folders</option></select><button class="btn secondary" id="driveLoadFoldersBtn" onclick="loadDriveFolders()" disabled>Load folders</button><button class="btn" id="driveSaveFolderBtn" onclick="saveDriveFolder()">Select</button></div>
+     <div class="drive-compact-selected"><span><small>ACTIVE FOLDER ID</small><code id="driveFolderId">—</code></span><button class="btn secondary" id="driveSyncBtn" onclick="syncDriveFolder()" disabled>↻ Sync folder</button></div>
+     <small id="driveScanMessage" class="field-hint">Folder inventory will appear here</small>
+    </section>
+    <section class="drive-import-detail-block">
+     <div class="drive-import-detail-head"><b>Direct handover</b><span class="pill" id="driveWorkerBadge">WAITING FOR DESTINATION</span></div>
+     <div class="drive-compact-flow"><span><b>Google Drive</b><small>Original file stream</small></span><i>→</i><span><b>Next department</b><small>Owner destination pending</small></span></div>
+     <div class="drive-compact-worker"><span><b id="driveWorkerState">Worker idle · destination pending</b><small id="driveWorkerDescription">The handover destination has not been specified yet. No video will be downloaded, copied, or moved.</small></span><span class="drive-compact-worker-actions"><button class="btn" id="driveWorkerStartBtn" onclick="startDriveWorker()" disabled>Start</button><button class="btn secondary" id="driveWorkerStopBtn" onclick="stopDriveWorker()" disabled>Stop</button></span></div>
+    </section>
+   </div>
+   <div class="drive-import-files">
+    <div class="drive-import-detail-head"><b>Imported Files</b><button class="btn secondary" onclick="loadDriveAssets()">Refresh</button></div>
+    <div class="drive-assets-list" id="driveAssetsList"><div class="empty">Connect Google Drive and select a source folder to view video clips.</div></div>
+    <div class="drive-import-detail-head"><b>Activity Log</b><small>Latest events</small></div>
+    <div class="drive-log-list" id="driveLogs"><div class="drive-log-line"><span>●</span><p>Drive Import initialized. Waiting for Google Drive connection.</p><time>READY</time></div></div>
+   </div>
   </div>
  </details>
 </div>
@@ -561,6 +582,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 <span id="autoQueued">0</span><span id="autoProcessing">0</span><span id="autoCompleted">0</span><span id="autoFailed">0</span><span id="queueCount">0</span>
 <span id="activeProgressLabel"></span><span id="activeProgressPct"></span><span id="activeProgressBar"></span><span id="activeElapsed"></span><span id="activeEta"></span><span id="activeStage"></span><span id="activeJobId"></span><span id="overviewState"></span><div id="autoPipeline"></div><div id="autoQueue"></div><div id="autoActivity"></div><div id="autoMsg"></div><button id="runWorkerBtn" type="button"></button>
 </div>
+
 </section>
 <section class="section" id="manual"><div class="grid workspace-grid">
 <div class="card span12 workspace-intro"><div><div class="eyebrow">MANUAL WORKSPACE · OWNER CONTROLLED</div><h2>Prepare & approve content</h2><p class="note">Upload your source video, complete its metadata, review it, and explicitly approve it before adding a schedule.</p></div><span class="pill">NO AUTO-PUBLISH</span></div>
