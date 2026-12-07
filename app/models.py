@@ -48,3 +48,17 @@ class StoryAnalysis(Base):
  created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
  started_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
  completed_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
+
+
+class ThumbnailAsset(Base):
+ __tablename__='thumbnail_assets'
+ id:Mapped[str]=mapped_column(String(36),primary_key=True,default=lambda:str(uuid.uuid4()))
+ story_analysis_id:Mapped[str]=mapped_column(ForeignKey('story_analyses.id'),unique=True,index=True)
+ drive_asset_id:Mapped[str]=mapped_column(ForeignKey('drive_assets.id'),index=True)
+ status:Mapped[str]=mapped_column(String(30),default='queued',index=True)
+ image_path:Mapped[str]=mapped_column(String(1200),default='')
+ mime_type:Mapped[str]=mapped_column(String(100),default='image/png')
+ model:Mapped[str]=mapped_column(String(120),default='')
+ error_message:Mapped[str]=mapped_column(Text,default='')
+ created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utcnow)
+ completed_at:Mapped[datetime|None]=mapped_column(DateTime(timezone=True),nullable=True)
