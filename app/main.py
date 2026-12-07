@@ -17,10 +17,11 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import Base, engine, get_db, SessionLocal
-from app.models import Content, PublishJob, DriveSource, DriveAsset, StoryAnalysis
+from app.models import Content, PublishJob, DriveSource, DriveAsset, StoryAnalysis, ThumbnailAsset
 from app.services.google_drive import (make_flow, signed_state, verify_state, pkce_verifier, save_credentials, get_credentials, drive_service, list_folders, validate_folder, list_video_files)
 from app.services.worker import process_due_jobs, run_dry_run
 from app.services.story_intelligence import analyze_drive_video
+from app.services.thumbnail_studio import generate_thumbnail
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +30,7 @@ ALLOWED_VIDEO_TYPES = {".mp4", ".mov", ".m4v", ".webm"}
 SCHEDULER_INTERVAL_SECONDS = 30
 _scheduler_task: asyncio.Task | None = None
 _story_worker_lock = threading.Lock()
+_thumbnail_worker_lock = threading.Lock()
 
 
 def owner(token: str | None):
@@ -670,6 +672,176 @@ def start_story_processing(background_tasks: BackgroundTasks, db: Session = Depe
     return {"state": "queued" if queued else "empty", "queued": queued, "added": added,
             "message": "Videos will be handed to AIS Story Intelligence and analyzed one at a time." if queued
             else "There are no new discovered videos in the selected Drive folder."}
+
+
+
+
+def _run_thumbnail_queue():
+    """Generate thumbnails sequentially from completed Story Intelligence records."""
+    if not _thumbnail_worker_lock.acquire(blocking=False):
+        return
+    try:
+        while True:
+            db = SessionLocal()
+            try:
+                item = db.scalars(
+                    select(ThumbnailAsset).where(ThumbnailAsset.status == "queued")
+                    .order_by(ThumbnailAsset.created_at.asc())
+                ).first()
+                if not item:
+                    break
+                item.status = "running"
+                item.error_message = ""
+                db.commit()
+                analysis = db.get(StoryAnalysis, item.story_analysis_id)
+                asset = db.get(DriveAsset, item.drive_asset_id)
+                if not analysis or analysis.status != "completed" or not asset:
+                    item.status = "failed"
+                    item.error_message = "Completed Story Intelligence analysis or source video record is missing."
+                    item.completed_at = datetime.now(timezone.utc)
+                    db.commit()
+                    continue
+                target = Path(settings.storage_dir) / "thumbnails" / f"{item.id}.png"
+                try:
+                    model, mime_type = generate_thumbnail(
+                        analysis.output_json or {}, asset.filename, str(target)
+                    )
+                    item.image_path = str(target)
+                    item.mime_type = mime_type
+                    item.model = model
+                    item.status = "completed"
+                    item.error_message = ""
+                except Exception as exc:
+                    item.status = "failed"
+                    item.error_message = str(exc)[:4000]
+                item.completed_at = datetime.now(timezone.utc)
+                db.commit()
+            except Exception:
+                db.rollback()
+                logger.exception("Thumbnail Studio queue worker failed")
+            finally:
+                db.close()
+    finally:
+        _thumbnail_worker_lock.release()
+
+
+@app.get("/api/thumbnail/status")
+def thumbnail_status(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    source = db.get(DriveSource, 1)
+    source_id = source.folder_id if source else ""
+    story_rows = db.execute(
+        select(StoryAnalysis, DriveAsset)
+        .join(DriveAsset, StoryAnalysis.drive_asset_id == DriveAsset.id)
+        .where(StoryAnalysis.status == "completed")
+        .where(DriveAsset.source_folder_id == source_id)
+        .where(DriveAsset.status != "missing")
+    ).all()
+    story_ids = [analysis.id for analysis, _ in story_rows]
+    thumbs = db.scalars(
+        select(ThumbnailAsset).where(ThumbnailAsset.story_analysis_id.in_(story_ids))
+    ).all() if story_ids else []
+    counts = {state: sum(1 for row in thumbs if row.status == state) for state in ("queued", "running", "completed", "failed")}
+    waiting = sum(1 for story_id in story_ids if all(t.story_analysis_id != story_id for t in thumbs))
+    return {
+        "configured": bool(settings.gemini_api_key.strip()),
+        "model": settings.thumbnail_model,
+        "resolution": settings.thumbnail_image_size,
+        "total": len(story_ids),
+        "queue": counts["queued"] + waiting,
+        "running": min(1, counts["running"]),
+        "completed": counts["completed"],
+        "failed": counts["failed"],
+        "waiting_story_results": waiting,
+    }
+
+
+@app.get("/api/thumbnail/results")
+def thumbnail_results(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    source = db.get(DriveSource, 1)
+    rows = db.execute(
+        select(StoryAnalysis, DriveAsset)
+        .join(DriveAsset, StoryAnalysis.drive_asset_id == DriveAsset.id)
+        .where(StoryAnalysis.status == "completed")
+        .where(DriveAsset.source_folder_id == (source.folder_id if source else ""))
+        .where(DriveAsset.status != "missing")
+        .order_by(StoryAnalysis.completed_at.desc())
+        .limit(30)
+    ).all()
+    output = []
+    for analysis, asset in rows:
+        thumb = db.scalars(
+            select(ThumbnailAsset).where(ThumbnailAsset.story_analysis_id == analysis.id)
+        ).first()
+        output.append({
+            "id": thumb.id if thumb else None,
+            "story_analysis_id": analysis.id,
+            "filename": asset.filename,
+            "status": thumb.status if thumb else "waiting",
+            "model": thumb.model if thumb else "",
+            "mime_type": thumb.mime_type if thumb else "image/png",
+            "error": thumb.error_message if thumb else "",
+            "completed_at": thumb.completed_at.isoformat() if thumb and thumb.completed_at else None,
+        })
+    return output
+
+
+@app.get("/api/thumbnail/{thumbnail_id}/image")
+def thumbnail_image(thumbnail_id: str, token: str | None = None, db: Session = Depends(get_db)):
+    owner(token)
+    item = db.get(ThumbnailAsset, thumbnail_id)
+    if not item or item.status != "completed" or not item.image_path:
+        raise HTTPException(404, "Generated thumbnail not found.")
+    path = Path(item.image_path)
+    if not path.is_file():
+        raise HTTPException(404, "Thumbnail image file is missing from persistent storage.")
+    return FileResponse(path, media_type=item.mime_type, filename=f"ais-thumbnail-{thumbnail_id}.png")
+
+
+@app.post("/api/thumbnail/generate")
+def start_thumbnail_generation(background_tasks: BackgroundTasks, db: Session = Depends(get_db),
+                                x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    if not settings.gemini_api_key.strip():
+        raise HTTPException(503, "Gemini API key is required for Nano Banana.")
+    if db.scalars(select(ThumbnailAsset).where(ThumbnailAsset.status == "running")).first():
+        return {"state": "running", "message": "One thumbnail is already being generated."}
+    source = db.get(DriveSource, 1)
+    if not source or not source.folder_id:
+        raise HTTPException(409, "Save a Google Drive source folder first.")
+    stories = db.execute(
+        select(StoryAnalysis, DriveAsset)
+        .join(DriveAsset, StoryAnalysis.drive_asset_id == DriveAsset.id)
+        .where(StoryAnalysis.status == "completed")
+        .where(DriveAsset.source_folder_id == source.folder_id)
+        .where(DriveAsset.status != "missing")
+        .order_by(StoryAnalysis.completed_at.asc())
+    ).all()
+    added = 0
+    for analysis, asset in stories:
+        item = db.scalars(
+            select(ThumbnailAsset).where(ThumbnailAsset.story_analysis_id == analysis.id)
+        ).first()
+        if not item:
+            db.add(ThumbnailAsset(story_analysis_id=analysis.id, drive_asset_id=asset.id, status="queued"))
+            added += 1
+        elif item.status == "failed":
+            item.status = "queued"
+            item.error_message = ""
+            item.completed_at = None
+            added += 1
+    db.commit()
+    queued = db.query(ThumbnailAsset).filter(ThumbnailAsset.status == "queued").count()
+    if queued:
+        background_tasks.add_task(_run_thumbnail_queue)
+    return {
+        "state": "queued" if queued else "complete",
+        "queued": queued,
+        "added": added,
+        "message": "Nano Banana Thumbnail Studio will generate images one at a time." if queued
+        else "All completed Story Intelligence videos already have generated thumbnails.",
+    }
 
 
 @app.post("/api/drive/worker/run")
