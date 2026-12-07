@@ -36,7 +36,7 @@ function renderStoryResults(rows){
 }
 async function loadStoryWorkspace(){
  try{
-  const headers=driveAuth(),pair=await Promise.all([api('/api/story/status',{headers}),api('/api/story/results',{headers})]),s=pair[0],rows=pair[1];
+  const headers=driveAuth(),pair=await Promise.all([api('/api/story/status',{headers}),api('/api/story/results',{headers}),api('/api/story/failures',{headers})]),s=pair[0],rows=pair[1],failures=pair[2];
   $('storyQueueCount').textContent=s.queue??0;$('storyRunningCount').textContent=s.running??0;$('storyCompletedCount').textContent=s.completed??0;$('storyFailedCount').textContent=s.failed??0;
   $('storyIntelState').textContent=s.configured?'GEMINI READY':'GEMINI SETUP REQUIRED';
   $('storyIntelState').classList.toggle('ready',!!s.configured);$('storyIntelState').classList.toggle('needs-key',!s.configured);
@@ -46,6 +46,9 @@ async function loadStoryWorkspace(){
   else if(s.queue){$('storyIntelMessage').textContent=s.queue+' video(s) waiting for analysis.';$('storyIntelSetup').textContent='Ready · '+s.model+' · one video at a time';}
   else{$('storyIntelMessage').textContent=s.completed?'Analysis complete. New Drive videos will appear in the queue after a folder sync.':'Waiting for videos from Google Drive.';$('storyIntelSetup').textContent='Single-worker processing · '+s.model+' · no local intermediate video storage';}
   renderStoryResults(rows);
+  const failureHost=$('storyFailures');
+  if(failureHost)failureHost.innerHTML=failures.length?'<details class="story-result-more"><summary>Failed attempts · '+failures.length+' <span>Tap to inspect exact error</span></summary><div>'+failures.map(x=>'<article class="story-result-card"><b>'+storyEsc(x.filename)+'</b><p style="white-space:pre-wrap;overflow-wrap:anywhere;color:var(--bad);font-size:12px;line-height:1.6">'+storyEsc(x.error)+'</p><small>'+storyEsc(x.completed_at?fmtTime(x.completed_at):'Failed')+'</small></article>').join('')+'</div></details>':'<div class="story-intel-empty">No failed analysis records for videos currently present in this Drive folder.</div>';
+  $('storyResultCount').textContent=rows.length+' completed · '+failures.length+' failed';
   if(storyPollTimer){clearTimeout(storyPollTimer);storyPollTimer=null}
   if(s.running||(s.configured&&s.queue>0)){storyPollTimer=setTimeout(loadStoryWorkspace,5000)}
  }catch(e){$('storyIntelState').textContent='STATUS UNAVAILABLE';$('storyIntelMessage').textContent=e.message;$('storyRunBtn').disabled=true}
@@ -643,7 +646,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
   <div class="story-intel-footer"><span id="storyIntelMessage">Waiting for Google Drive videos</span><div class="story-intel-actions"><button class="btn secondary" type="button" onclick="loadStoryWorkspace()">Refresh</button><button class="btn" type="button" id="storyRunBtn" onclick="startStoryQueue()" disabled>Analyze Queue</button></div></div>
   <div class="story-intel-footnote" id="storyIntelSetup">Single-worker processing · one video at a time · no local intermediate video storage</div>
  </div>
- <details class="story-intel-details"><summary><b>Analysis Details</b><span><small id="storyResultCount">0 completed</small><i>⌄</i></span></summary><div class="story-intel-results" id="storyResults"><div class="story-intel-empty">Completed video analysis and its title, thumbnail concept, caption, hashtags and tags will appear here.</div></div></details>
+ <details class="story-intel-details"><summary><b>Analysis Details</b><span><small id="storyResultCount">0 completed · 0 failed</small><i>⌄</i></span></summary><div class="story-intel-results"><div id="storyFailures"></div><div id="storyResults"><div class="story-intel-empty">Completed video analysis and its title, thumbnail concept, caption, hashtags and tags will appear here.</div></div></div></details>
 </section>
 <div hidden aria-hidden="true">
 <h1 id="heading">Autopilot</h1><span id="mode">DRY RUN MODE</span><span id="autoMode">DRY RUN</span><span id="autoSafety"></span>
