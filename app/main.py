@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import Base, engine, get_db, SessionLocal
 from app.models import Content, PublishJob, DriveSource, DriveAsset
-from app.services.google_drive import (make_flow, signed_state, verify_state, save_credentials, get_credentials, drive_service, list_folders, validate_folder, list_video_files)
+from app.services.google_drive import (make_flow, signed_state, verify_state, pkce_verifier, save_credentials, get_credentials, drive_service, list_folders, validate_folder, list_video_files)
 from app.services.worker import process_due_jobs, run_dry_run
 
 logger = logging.getLogger(__name__)
@@ -342,7 +342,7 @@ def drive_connect(request: Request, x_ais_owner_token: str | None = Header(defau
     try:
         state = signed_state()
         redirect_uri = "https://ais-auto-production.up.railway.app/api/drive/callback"
-        flow = make_flow(redirect_uri, state=state)
+        flow = make_flow(redirect_uri, state=state, code_verifier=pkce_verifier(state))
         url, _ = flow.authorization_url(access_type="offline", include_granted_scopes="true", prompt="consent")
         return {"authorization_url": url}
     except Exception as exc:
@@ -357,7 +357,7 @@ def drive_callback(request: Request, state: str = "", code: str = "", error: str
         return RedirectResponse(url="/?drive_error=invalid_oauth_state#settings", status_code=303)
     try:
         redirect_uri = "https://ais-auto-production.up.railway.app/api/drive/callback"
-        flow = make_flow(redirect_uri, state=state)
+        flow = make_flow(redirect_uri, state=state, code_verifier=pkce_verifier(state))
         flow.fetch_token(code=code)
         save_credentials(flow.credentials)
         return RedirectResponse(url="/?drive_connected=1#settings", status_code=303)
