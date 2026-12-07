@@ -282,7 +282,7 @@ chronological moments only. Do not add generic unrelated hashtags. Output plain 
         result["_model"] = model_used
         result["_configured_model"] = configured_model
         result["_model_switched"] = model_used != configured_model
-        result["_model_attempts"] = [configured_model, *[m for m in model_chain if m != configured_model]]
+        result["_model_attempts"] = [item.split(": HTTP", 1)[0] for item in model_errors] + [model_used]
         result["_source_file"] = asset.filename
         return result
     finally:
