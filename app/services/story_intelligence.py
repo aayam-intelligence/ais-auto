@@ -72,28 +72,22 @@ def analyze_drive_video(asset) -> dict[str, Any]:
         upload_session = requests.Session()
         chunk_size = 4 * 1024 * 1024
         offset = 0
+        chunks = (part for part in drive_response.iter_content(chunk_size=chunk_size) if part)
+        current = next(chunks, None)
 
-        def query_received_offset() -> int:
-            status = upload_session.post(
-                upload_url,
-                headers={"X-Goog-Upload-Command": "query"},
-                timeout=(30, 120),
-            )
-            status.raise_for_status()
-            return int(status.headers.get("X-Goog-Upload-Size-Received", offset))
-
-        for chunk in drive_response.iter_content(chunk_size=chunk_size):
-            if not chunk:
-                continue
-            pending = chunk
+        while current is not None:
+            following = next(chunks, None)
+            is_last = following is None
+            pending = current
             retries = 0
             while pending:
+                command = "upload, finalize" if is_last else "upload"
                 try:
                     part = upload_session.post(
                         upload_url,
                         headers={
                             "X-Goog-Upload-Offset": str(offset),
-                            "X-Goog-Upload-Command": "upload",
+                            "X-Goog-Upload-Command": command,
                             "Content-Type": mime_type,
                             "Content-Length": str(len(pending)),
                         },
@@ -101,10 +95,12 @@ def analyze_drive_video(asset) -> dict[str, Any]:
                         timeout=(30, 300),
                     )
                     part.raise_for_status()
+                    if is_last:
+                        finalized = part
                     offset += len(pending)
                     pending = b""
                     retries = 0
-                except (requests.RequestException, requests.exceptions.SSLError) as upload_error:
+                except requests.RequestException as upload_error:
                     retries += 1
                     if retries > 4:
                         raise RuntimeError(
@@ -113,9 +109,15 @@ def analyze_drive_video(asset) -> dict[str, Any]:
                         ) from upload_error
                     time.sleep(min(2 ** retries, 12))
                     try:
-                        received = query_received_offset()
+                        status = upload_session.post(
+                            upload_url,
+                            headers={"X-Goog-Upload-Command": "query", "Content-Length": "0"},
+                            data=b"",
+                            timeout=(30, 120),
+                        )
+                        status.raise_for_status()
+                        received = int(status.headers.get("X-Goog-Upload-Size-Received", offset))
                     except requests.RequestException:
-                        # Keep the same offset and retry the same bounded chunk.
                         continue
                     if received < offset or received > offset + len(pending):
                         raise RuntimeError(
@@ -123,37 +125,28 @@ def analyze_drive_video(asset) -> dict[str, Any]:
                         ) from upload_error
                     accepted = received - offset
                     offset = received
-                    pending = pending[accepted:]
+                    if accepted:
+                        pending = pending[accepted:]
+                    if not pending and is_last:
+                        # The last chunk may have been accepted even if its final
+                        # acknowledgement was lost. Ask the session to finalize.
+                        finalized = upload_session.post(
+                            upload_url,
+                            headers={
+                                "X-Goog-Upload-Offset": str(offset),
+                                "X-Goog-Upload-Command": "finalize",
+                                "Content-Length": "0",
+                            },
+                            data=b"",
+                            timeout=(30, 180),
+                        )
+                        finalized.raise_for_status()
+            current = following
 
-        # Finalize separately so a lost acknowledgement can be recovered by querying
-        # the resumable session instead of retransmitting the entire source video.
-        finalized = None
-        finalize_error = None
-        for attempt in range(1, 5):
-            try:
-                finalized = upload_session.post(
-                    upload_url,
-                    headers={
-                        "X-Goog-Upload-Offset": str(offset),
-                        "X-Goog-Upload-Command": "finalize",
-                        "Content-Length": "0",
-                    },
-                    data=b"",
-                    timeout=(30, 180),
-                )
-                finalized.raise_for_status()
-                break
-            except requests.RequestException as exc:
-                finalize_error = exc
-                if attempt == 4:
-                    raise RuntimeError(f"Gemini upload finalize failed: {exc}") from exc
-                time.sleep(min(2 ** attempt, 12))
-                # The server may have accepted finalize even if its TLS response was lost.
-                try:
-                    query_received_offset()
-                except requests.RequestException:
-                    pass
-
+        if current is None and offset == 0:
+            raise RuntimeError("Google Drive returned an empty video file; nothing can be analyzed.")
+        if "finalized" not in locals():
+            raise RuntimeError("Gemini did not finalize the video upload.")
         file_info = finalized.json().get("file", finalized.json())
         gemini_file_name = file_info.get("name")
         file_uri = file_info.get("uri")
