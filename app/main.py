@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import secrets
+import re
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -97,7 +98,15 @@ class Schedule(BaseModel):
 
 
 class DriveFolderSelection(BaseModel):
-    folder_id: str = Field(min_length=5, max_length=255)
+    folder_id: str | None = Field(default=None, min_length=5, max_length=255)
+    folder_url: str | None = Field(default=None, max_length=2048)
+
+    @field_validator("folder_url")
+    @classmethod
+    def valid_drive_url(cls, value):
+        if value and not re.search(r"(?:/folders/|[?&]id=)([A-Za-z0-9_-]{5,})", value):
+            raise ValueError("Paste a valid Google Drive folder URL")
+        return value
 
 
 @app.get("/", include_in_schema=False)
@@ -340,17 +349,17 @@ def drive_connect(request: Request, x_ais_owner_token: str | None = Header(defau
 @app.get("/api/drive/callback")
 def drive_callback(request: Request, state: str = "", code: str = "", error: str = ""):
     if error:
-        return RedirectResponse(url="/?drive_error=authorization_denied#autopilot", status_code=303)
+        return RedirectResponse(url="/?drive_error=authorization_denied#settings", status_code=303)
     if not state or not code or not verify_state(state):
-        return RedirectResponse(url="/?drive_error=invalid_oauth_state#autopilot", status_code=303)
+        return RedirectResponse(url="/?drive_error=invalid_oauth_state#settings", status_code=303)
     try:
         redirect_uri = str(request.base_url).rstrip("/") + "/api/drive/callback"
         flow = make_flow(redirect_uri, state=state)
         flow.fetch_token(authorization_response=str(request.url))
         save_credentials(flow.credentials)
-        return RedirectResponse(url="/?drive_connected=1#autopilot", status_code=303)
+        return RedirectResponse(url="/?drive_connected=1#settings", status_code=303)
     except Exception:
-        return RedirectResponse(url="/?drive_error=oauth_callback_failed#autopilot", status_code=303)
+        return RedirectResponse(url="/?drive_error=oauth_callback_failed#settings", status_code=303)
 
 
 @app.get("/api/drive/status")
@@ -396,8 +405,16 @@ def drive_folders(x_ais_owner_token: str | None = Header(default=None)):
 def drive_select_folder(body: DriveFolderSelection, db: Session = Depends(get_db),
                         x_ais_owner_token: str | None = Header(default=None)):
     owner(x_ais_owner_token)
+    folder_id = body.folder_id
+    if body.folder_url:
+        match = re.search(r"/folders/([A-Za-z0-9_-]+)", body.folder_url) or re.search(r"[?&]id=([A-Za-z0-9_-]+)", body.folder_url)
+        if not match:
+            raise HTTPException(400, "Could not read a folder ID from that Google Drive link")
+        folder_id = match.group(1)
+    if not folder_id:
+        raise HTTPException(400, "Paste your Google Drive folder link first")
     try:
-        folder = validate_folder(body.folder_id)
+        folder = validate_folder(folder_id)
     except Exception as exc:
         raise HTTPException(400, str(exc))
     source = db.get(DriveSource, 1)
