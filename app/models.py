@@ -28,6 +28,7 @@ class DriveAsset(Base):
  __tablename__='drive_assets'
  id:Mapped[str]=mapped_column(String(36),primary_key=True,default=lambda:str(uuid.uuid4()))
  drive_file_id:Mapped[str]=mapped_column(String(255),unique=True,index=True)
+ source_folder_id:Mapped[str]=mapped_column(String(255),default='')
  filename:Mapped[str]=mapped_column(String(500))
  mime_type:Mapped[str]=mapped_column(String(150),default='video/*')
  file_size:Mapped[int]=mapped_column(Integer,default=0)
