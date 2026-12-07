@@ -338,7 +338,7 @@ def drive_connect(request: Request, x_ais_owner_token: str | None = Header(defau
     owner(x_ais_owner_token)
     try:
         state = signed_state()
-        redirect_uri = str(request.base_url).rstrip("/") + "/api/drive/callback"
+        redirect_uri = "https://ais-auto-production.up.railway.app/api/drive/callback"
         flow = make_flow(redirect_uri, state=state)
         url, _ = flow.authorization_url(access_type="offline", include_granted_scopes="true", prompt="consent")
         return {"authorization_url": url}
@@ -353,9 +353,9 @@ def drive_callback(request: Request, state: str = "", code: str = "", error: str
     if not state or not code or not verify_state(state):
         return RedirectResponse(url="/?drive_error=invalid_oauth_state#settings", status_code=303)
     try:
-        redirect_uri = str(request.base_url).rstrip("/") + "/api/drive/callback"
+        redirect_uri = "https://ais-auto-production.up.railway.app/api/drive/callback"
         flow = make_flow(redirect_uri, state=state)
-        flow.fetch_token(authorization_response=str(request.url))
+        flow.fetch_token(authorization_response="https://ais-auto-production.up.railway.app" + request.url.path + (("?" + request.url.query) if request.url.query else ""))
         save_credentials(flow.credentials)
         return RedirectResponse(url="/?drive_connected=1#settings", status_code=303)
     except Exception:
