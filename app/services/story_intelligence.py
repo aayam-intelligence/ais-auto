@@ -59,7 +59,7 @@ def analyze_drive_video(asset) -> dict[str, Any]:
                 "X-Goog-Upload-Header-Content-Type": mime_type,
                 "Content-Type": "application/json",
             },
-            json={"file": {"display_name": asset.filename}},
+            json={"file": {"displayName": asset.filename}},
             timeout=(30, 60),
         )
         start.raise_for_status()
@@ -88,18 +88,24 @@ def analyze_drive_video(asset) -> dict[str, Any]:
                         headers={
                             "X-Goog-Upload-Offset": str(offset),
                             "X-Goog-Upload-Command": command,
-                            "Content-Type": mime_type,
                             "Content-Length": str(len(pending)),
                         },
                         data=pending,
                         timeout=(30, 300),
                     )
+                    if 400 <= part.status_code < 500 and part.status_code != 429:
+                        raise RuntimeError(
+                            f"Gemini rejected upload chunk at byte {offset} "
+                            f"({part.status_code}): {part.text[:1000]}"
+                        )
                     part.raise_for_status()
                     if is_last:
                         finalized = part
                     offset += len(pending)
                     pending = b""
                     retries = 0
+                except RuntimeError:
+                    raise
                 except requests.RequestException as upload_error:
                     retries += 1
                     if retries > 4:
