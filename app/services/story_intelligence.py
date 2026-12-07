@@ -1,0 +1,192 @@
+"""Direct Google Drive -> Gemini video analysis; no local video files are written."""
+from __future__ import annotations
+
+import json
+import re
+import time
+from typing import Any
+
+import requests
+from google.auth.transport.requests import AuthorizedSession
+
+from app.config import settings
+from app.services.google_drive import get_credentials
+
+
+GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
+UPLOAD_BASE = "https://generativelanguage.googleapis.com/upload/v1beta"
+
+
+def _json_from_model(text: str) -> dict[str, Any]:
+    cleaned = text.strip()
+    cleaned = re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", cleaned, flags=re.I)
+    data = json.loads(cleaned)
+    if not isinstance(data, dict):
+        raise ValueError("Gemini returned a non-object analysis")
+    return data
+
+
+def analyze_drive_video(asset) -> dict[str, Any]:
+    """Stream the Drive video to Gemini Files API, analyze it, then delete the Gemini file."""
+    api_key = settings.gemini_api_key.strip()
+    if not api_key:
+        raise RuntimeError("Gemini API key is not configured. Add GEMINI_API_KEY in Railway Variables.")
+    credentials = get_credentials()
+    if not credentials:
+        raise RuntimeError("Google Drive connection expired. Reconnect Google Drive in Settings.")
+
+    drive_session = AuthorizedSession(credentials)
+    drive_url = f"https://www.googleapis.com/drive/v3/files/{asset.drive_file_id}"
+    drive_response = drive_session.get(
+        drive_url, params={"alt": "media"}, stream=True, timeout=(30, 1800)
+    )
+    if drive_response.status_code >= 400:
+        detail = drive_response.text[:500]
+        drive_response.close()
+        raise RuntimeError(f"Google Drive video stream failed ({drive_response.status_code}): {detail}")
+
+    file_size = int(asset.file_size or drive_response.headers.get("Content-Length") or 0)
+    mime_type = asset.mime_type if asset.mime_type and asset.mime_type.startswith("video/") else "video/mp4"
+    gemini_file_name = None
+    try:
+        start = requests.post(
+            f"{UPLOAD_BASE}/files",
+            params={"key": api_key},
+            headers={
+                "X-Goog-Upload-Protocol": "resumable",
+                "X-Goog-Upload-Command": "start",
+                "X-Goog-Upload-Header-Content-Length": str(file_size),
+                "X-Goog-Upload-Header-Content-Type": mime_type,
+                "Content-Type": "application/json",
+            },
+            json={"file": {"display_name": asset.filename}},
+            timeout=(30, 60),
+        )
+        start.raise_for_status()
+        upload_url = start.headers.get("X-Goog-Upload-URL") or start.headers.get("x-goog-upload-url")
+        if not upload_url:
+            raise RuntimeError("Gemini did not return a resumable upload URL")
+
+        def chunks():
+            for chunk in drive_response.iter_content(chunk_size=8 * 1024 * 1024):
+                if chunk:
+                    yield chunk
+
+        upload_headers = {
+            "X-Goog-Upload-Offset": "0",
+            "X-Goog-Upload-Command": "upload, finalize",
+            "Content-Type": mime_type,
+        }
+        if file_size:
+            upload_headers["Content-Length"] = str(file_size)
+        uploaded = requests.post(
+            upload_url, headers=upload_headers, data=chunks(), timeout=(30, 3600)
+        )
+        uploaded.raise_for_status()
+        file_info = uploaded.json().get("file", uploaded.json())
+        gemini_file_name = file_info.get("name")
+        file_uri = file_info.get("uri")
+        if not gemini_file_name or not file_uri:
+            raise RuntimeError("Gemini file upload completed without a usable file URI")
+    finally:
+        drive_response.close()
+
+    try:
+        deadline = time.time() + 240
+        while time.time() < deadline:
+            check = requests.get(
+                f"{GEMINI_API_BASE}/{gemini_file_name}",
+                params={"key": api_key},
+                timeout=(20, 40),
+            )
+            check.raise_for_status()
+            state = check.json().get("state", "ACTIVE")
+            if state == "ACTIVE":
+                break
+            if state == "FAILED":
+                raise RuntimeError("Gemini could not process this video file")
+            time.sleep(3)
+        else:
+            raise TimeoutError("Gemini video preparation timed out")
+
+        prompt = f"""
+You are AIS Story Intelligence, the factual video-story analyst for a creator workflow.
+Analyze the ENTIRE video from beginning to end, in chronological order. Do not infer the whole
+video from its opening frames. Understand spoken commentary, dialogue, on-screen action, game
+events and story progression where present.
+
+SOURCE FILE: {asset.filename}
+
+Create creator-ready metadata that is compelling but strictly relevant to what is actually
+visible or audible in this video. Never invent people, events, game names, outcomes, claims,
+or details not supported by the video. A curiosity-driven title must create a genuine question
+or tension answered by this exact video; do not use misleading clickbait. Hashtags, tags and
+caption must all match the actual subject and language of the video. If a detail is uncertain,
+say so in accuracy_notes rather than guessing.
+
+Return ONLY valid JSON with this structure:
+{{
+ "video_summary": "Concise factual summary of the whole video",
+ "story_beats": [{{"time":"MM:SS or unknown","event":"What happens at this point"}}],
+ "curiosity_hook": "The strongest truthful curiosity angle",
+ "recommended_title": "Best curiosity-driven, accurate title",
+ "title_options": ["Alternative title 1","Alternative title 2","Alternative title 3"],
+ "thumbnail_concept": {{
+   "main_scene":"Specific moment/subject from the video to feature",
+   "composition":"Subject placement, crop, background and visual hierarchy",
+   "emotion":"Authentic emotion or tension shown",
+   "overlay_text":"Very short readable thumbnail text, or empty string",
+   "color_direction":"Palette and contrast suitable for this exact scene",
+   "avoid":"Elements that would misrepresent the video"
+ }},
+ "caption": "Platform-ready caption grounded in the video",
+ "hashtags": ["#RelevantHashtag"],
+ "tags": ["Relevant search tag"],
+ "content_category": "Most accurate category",
+ "video_language": "Detected spoken/on-screen language or unknown",
+ "accuracy_notes": ["Any uncertainty or important factual limitation"]
+}}
+
+Keep title_options to 3, hashtags to 3-8, tags to 5-15, and story_beats to the meaningful
+chronological moments only. Do not add generic unrelated hashtags. Output plain JSON, no markdown.
+"""
+        response = requests.post(
+            f"{GEMINI_API_BASE}/models/{settings.gemini_model}:generateContent",
+            params={"key": api_key},
+            headers={"Content-Type": "application/json"},
+            json={
+                "contents": [{
+                    "parts": [
+                        {"fileData": {"mimeType": mime_type, "fileUri": file_uri}},
+                        {"text": prompt},
+                    ]
+                }],
+                "generationConfig": {
+                    "temperature": 0.35,
+                    "responseMimeType": "application/json",
+                    "maxOutputTokens": 8192,
+                },
+            },
+            timeout=(30, 900),
+        )
+        if response.status_code >= 400:
+            raise RuntimeError(f"Gemini analysis failed ({response.status_code}): {response.text[:700]}")
+        body = response.json()
+        parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        text = next((part.get("text", "") for part in parts if part.get("text")), "")
+        if not text:
+            raise RuntimeError("Gemini returned no analysis text for this video")
+        result = _json_from_model(text)
+        result["_model"] = settings.gemini_model
+        result["_source_file"] = asset.filename
+        return result
+    finally:
+        if gemini_file_name:
+            try:
+                requests.delete(
+                    f"{GEMINI_API_BASE}/{gemini_file_name}",
+                    params={"key": api_key},
+                    timeout=(10, 30),
+                )
+            except requests.RequestException:
+                pass
