@@ -359,6 +359,11 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 /* Autopilot: expanded workspace layout, no accordion toggles */
 #autopilot .auto-panel>summary:after{content:none!important;display:none!important}
 #autopilot .auto-panel>summary{cursor:default!important;pointer-events:none!important}
+
+/* Keep selected workspace visible even if optional motion libraries fail */
+.section.active{display:block!important;visibility:visible!important;opacity:1!important;transform:none!important}
+#autopilot.active{min-height:1px}
+#autopilot.active .auto-workspace-v2{display:grid!important;visibility:visible!important;opacity:1!important}
 </style></head>
 <body><div class="ambient" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><div class="orb three"></div></div><div class="cursor-glow" aria-hidden="true"></div><div class="shell">
 <aside class="sidebar"><div class="brand">AIT</div><div class="brand-sub">AAYAM INTELLIGENCE<br>TECHNOLOGIES</div>
@@ -488,7 +493,25 @@ function setTheme(value){const theme=themeNames[value]?value:'luxury';document.d
 try{setTheme(localStorage.getItem('ais-auto-theme')||'luxury')}catch(e){setTheme('luxury')}
 $('themeSelect').addEventListener('change',e=>setTheme(e.target.value));
 let activeSection='overview';
-function switchSection(next,b){if(next===activeSection)return;const current=$(activeSection),target=$(next);document.querySelectorAll('[data-tab]').forEach(x=>x.classList.remove('active'));b.classList.add('active');const reveal=()=>{current.classList.remove('active');target.classList.add('active');activeSection=next;$('heading').textContent=b.textContent.trim();if(window.gsap&&!matchMedia('(prefers-reduced-motion: reduce)').matches){gsap.fromTo(target,{autoAlpha:0,y:18},{autoAlpha:1,y:0,duration:.49,ease:'power3.out',clearProps:'all'});animateReveals(target)}if(next==='queue')loadJobs();if(next==='library')loadContent();if(next==='autopilot'){loadAutopilot();initAutopilotMotion()}if(next==='settings')loadSettings();if(next==='overview'){loadStatus();loadJobs()}};if(window.gsap&&!matchMedia('(prefers-reduced-motion: reduce)').matches){gsap.to(current,{autoAlpha:0,y:-8,duration:.17,ease:'power2.in',onComplete:reveal})}else reveal()}
+function switchSection(next,b){
+ const target=$(next);
+ if(!target)return;
+ document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x.dataset.tab===next));
+ document.querySelectorAll('.section').forEach(section=>{
+  const active=section.id===next;
+  section.classList.toggle('active',active);
+  section.style.removeProperty('visibility');
+  section.style.removeProperty('opacity');
+  section.style.removeProperty('transform');
+ });
+ activeSection=next;
+ $('heading').textContent=b?b.textContent.trim():next;
+ if(next==='queue')loadJobs();
+ if(next==='library')loadContent();
+ if(next==='autopilot'){loadAutopilot();initAutopilotMotion()}
+ if(next==='settings')loadSettings();
+ if(next==='overview'){loadStatus();loadJobs()}
+}
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>switchSection(b.dataset.tab,b)));
 async function api(url,opts={}){const r=await fetch(url,opts);const d=await r.json().catch(()=>({detail:r.statusText}));if(!r.ok)throw Error(d.detail||'Request failed ('+r.status+')');return d}
 function auth(){return {'X-AIS-Owner-Token':$('token').value}}
