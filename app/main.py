@@ -381,7 +381,10 @@ def drive_status(db: Session = Depends(get_db), x_ais_owner_token: str | None = 
             connected = True
         except Exception:
             connected = False
-    rows = db.scalars(select(DriveAsset).where(DriveAsset.source_folder_id == (source.folder_id if source else ''))).all()
+    rows = db.scalars(select(DriveAsset).where(
+        DriveAsset.source_folder_id == (source.folder_id if source else ""),
+        DriveAsset.status != "missing"
+    )).all()
     counts = {
         "total": len(rows),
         "pending": sum(1 for x in rows if x.status in {"discovered", "pending"}),
@@ -446,6 +449,7 @@ def drive_sync(db: Session = Depends(get_db), x_ais_owner_token: str | None = He
     except Exception as exc:
         raise HTTPException(503, str(exc))
     now = datetime.now(timezone.utc)
+    seen_ids = {item["id"] for item in files}
     for item in files:
         row = db.scalars(select(DriveAsset).where(DriveAsset.drive_file_id == item["id"])).first()
         if not row:
@@ -459,9 +463,21 @@ def drive_sync(db: Session = Depends(get_db), x_ais_owner_token: str | None = He
             row.file_size = int(item.get("size") or row.file_size or 0)
             row.modified_at = item.get("modifiedTime", row.modified_at)
             row.last_seen_at = now
+            if row.status == "missing":
+                prior = db.scalars(select(StoryAnalysis).where(StoryAnalysis.drive_asset_id == row.id)).first()
+                row.status = {"completed": "analyzed", "failed": "failed", "queued": "queued", "running": "analyzing"}.get(prior.status, "discovered") if prior else "discovered"
+                row.error_message = prior.error_message if prior and prior.status == "failed" else ""
+    # Preserve history, but mark items absent from the latest folder scan as missing.
+    known_rows = db.scalars(select(DriveAsset).where(DriveAsset.source_folder_id == source.folder_id)).all()
+    for row in known_rows:
+        if row.drive_file_id not in seen_ids:
+            row.status = "missing"
+            row.error_message = "This file was not found in the selected Drive folder during the latest sync."
     source.last_synced_at = now
     db.commit()
-    rows = db.scalars(select(DriveAsset).where(DriveAsset.source_folder_id == source.folder_id)).all()
+    rows = db.scalars(select(DriveAsset).where(
+        DriveAsset.source_folder_id == source.folder_id, DriveAsset.status != "missing"
+    )).all()
     return {
         "scanned": len(files),
         "counts": {
@@ -545,11 +561,19 @@ def story_status(db: Session = Depends(get_db), x_ais_owner_token: str | None = 
     owner(x_ais_owner_token)
     source = db.get(DriveSource, 1)
     assets = db.scalars(
-        select(DriveAsset).where(DriveAsset.source_folder_id == (source.folder_id if source else ""))
+        select(DriveAsset).where(
+            DriveAsset.source_folder_id == (source.folder_id if source else ""),
+            DriveAsset.status != "missing"
+        )
     ).all()
-    analyses = db.scalars(select(StoryAnalysis)).all()
+    asset_ids = {asset.id for asset in assets}
+    analyses = db.scalars(
+        select(StoryAnalysis).where(StoryAnalysis.drive_asset_id.in_(asset_ids))
+    ).all() if asset_ids else []
     by_status = {state: sum(1 for item in analyses if item.status == state) for state in ("queued", "running", "completed", "failed")}
-    discovered = sum(1 for asset in assets if asset.status == "discovered")
+    analyzed_asset_ids = {item.drive_asset_id for item in analyses}
+    discovered = sum(1 for asset in assets if asset.status == "discovered" and asset.id not in analyzed_asset_ids)
+    latest = max(analyses, key=lambda x: x.created_at or datetime.min.replace(tzinfo=timezone.utc), default=None)
     return {
         "configured": bool(settings.gemini_api_key.strip()),
         "model": settings.gemini_model,
@@ -558,7 +582,7 @@ def story_status(db: Session = Depends(get_db), x_ais_owner_token: str | None = 
         "running": min(1, by_status["running"]),
         "completed": by_status["completed"],
         "failed": by_status["failed"],
-        "latest_state": next((item.status for item in sorted(analyses, key=lambda x: x.created_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)), "waiting"),
+        "latest_state": latest.status if latest else "waiting",
     }
 
 
@@ -579,6 +603,30 @@ def story_results(db: Session = Depends(get_db), x_ais_owner_token: str | None =
         "filename": asset.filename,
         "completed_at": analysis.completed_at.isoformat() if analysis.completed_at else None,
         "analysis": analysis.output_json or {},
+    } for analysis, asset in rows]
+
+
+@app.get("/api/story/failures")
+def story_failures(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    source = db.get(DriveSource, 1)
+    if not source or not source.folder_id:
+        return []
+    rows = db.execute(
+        select(StoryAnalysis, DriveAsset)
+        .join(DriveAsset, StoryAnalysis.drive_asset_id == DriveAsset.id)
+        .where(DriveAsset.source_folder_id == source.folder_id)
+        .where(DriveAsset.status != "missing")
+        .where(StoryAnalysis.status == "failed")
+        .order_by(StoryAnalysis.completed_at.desc())
+        .limit(30)
+    ).all()
+    return [{
+        "id": analysis.id,
+        "filename": asset.filename,
+        "error": analysis.error_message or asset.error_message or "No error details were recorded.",
+        "created_at": analysis.created_at.isoformat() if analysis.created_at else None,
+        "completed_at": analysis.completed_at.isoformat() if analysis.completed_at else None,
     } for analysis, asset in rows]
 
 
