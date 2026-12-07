@@ -468,11 +468,12 @@ def drive_sync(db: Session = Depends(get_db), x_ais_owner_token: str | None = He
                 row.status = {"completed": "analyzed", "failed": "failed", "queued": "queued", "running": "analyzing"}.get(prior.status, "discovered") if prior else "discovered"
                 row.error_message = prior.error_message if prior and prior.status == "failed" else ""
     # Preserve history, but mark items absent from the latest folder scan as missing.
-    known_rows = db.scalars(select(DriveAsset).where(DriveAsset.source_folder_id == source.folder_id)).all()
-    for row in known_rows:
-        if row.drive_file_id not in seen_ids:
-            row.status = "missing"
-            row.error_message = "This file was not found in the selected Drive folder during the latest sync."
+    if len(files) < 2000:  # Reconcile only when the Drive listing is not truncated by our safety cap.
+        known_rows = db.scalars(select(DriveAsset).where(DriveAsset.source_folder_id == source.folder_id)).all()
+        for row in known_rows:
+            if row.drive_file_id not in seen_ids:
+                row.status = "missing"
+                row.error_message = "This file was not found in the selected Drive folder during the latest sync."
     source.last_synced_at = now
     db.commit()
     rows = db.scalars(select(DriveAsset).where(
