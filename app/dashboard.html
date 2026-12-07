@@ -67,8 +67,8 @@ async function renderThumbnailResults(rows){
   if(state==='failed')return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>FAILED</span></div><p class="thumbnail-result-error">'+storyEsc(row.error||'Screenshot preparation failed.')+'</p></article>';
   const images=row.images||[];
   const cards=images.map(img=>{
-   const key=row.id+'-'+img.index;thumbnailPromptMap[key]=img.design_prompt||'';
-   return '<article class="thumbnail-reference"><h4>'+storyEsc(img.label)+' · '+storyEsc(img.time)+'</h4><img class="thumbnail-reference-image" data-reference-id="'+storyEsc(row.id)+'" data-reference-index="'+img.index+'" alt="'+storyEsc(img.label)+'" loading="lazy"><p>'+storyEsc(img.description||'')+'</p><div class="thumbnail-reference-actions"><button class="btn secondary" type="button" onclick="downloadThumbnailReference(\''+storyEsc(row.id)+'\','+img.index+',\''+storyEsc(row.filename)+'-reference-'+(img.index+1)+'.jpg\')">Download Image</button><button class="btn secondary" type="button" onclick="copyThumbnailPrompt(\''+storyEsc(key)+'\')">Copy Design Prompt</button></div><details class="thumbnail-prompt"><summary>View Design Description / Prompt</summary><pre>'+storyEsc(img.design_prompt||'')+'</pre></details></article>';
+   const key=row.id+'-'+img.index;thumbnailPromptMap[key]={description:img.description||'',prompt:img.design_prompt||''};
+   return '<article class="thumbnail-reference"><h4>'+storyEsc(img.label)+' · '+storyEsc(img.time)+'</h4><img class="thumbnail-reference-image" data-reference-id="'+storyEsc(row.id)+'" data-reference-index="'+img.index+'" alt="'+storyEsc(img.label)+'" loading="lazy"><p>'+storyEsc(img.description||'')+'</p><div class="thumbnail-reference-actions"><button class="btn secondary" type="button" onclick="downloadThumbnailReference(\''+storyEsc(row.id)+'\','+img.index+',\''+storyEsc(row.filename)+'-reference-'+(img.index+1)+'.jpg\')">Download Image</button><button class="btn secondary" type="button" onclick="copyThumbnailText(''+storyEsc(key)+'','description')">Copy Description</button><button class="btn secondary" type="button" onclick="copyThumbnailText(''+storyEsc(key)+'','prompt')">Copy Design Prompt</button></div><details class="thumbnail-prompt"><summary>View Design Description / Prompt</summary><pre>'+storyEsc(img.design_prompt||'')+'</pre></details></article>';
   }).join('');
   const finalPreview=row.has_final_image?'<img class="thumbnail-final-preview" data-final-review-id="'+storyEsc(row.id)+'" alt="Your uploaded final thumbnail preview">':'';
   const approval=row.status==='approved'
@@ -109,10 +109,11 @@ async function downloadThumbnailReference(reviewId,index,filename){
  try{const response=await fetch('/api/thumbnail/'+encodeURIComponent(reviewId)+'/image/'+index,{headers:driveAuth()});if(!response.ok)throw new Error('Download failed ('+response.status+')');const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}
  catch(e){alert(e.message)}
 }
-async function copyThumbnailPrompt(key){
- try{await navigator.clipboard.writeText(thumbnailPromptMap[key]||'');$('thumbnailStudioMessage').textContent='Design prompt copied. Paste it into your preferred thumbnail design tool.'}
+async function copyThumbnailText(key,field){
+ try{const item=thumbnailPromptMap[key]||{};await navigator.clipboard.writeText(item[field]||'');$('thumbnailStudioMessage').textContent=(field==='description'?'Description':'Design prompt')+' copied. Paste it into your preferred thumbnail design tool.'}
  catch(e){alert('Clipboard permission was not available. Open View Design Description / Prompt and copy the text manually.')}
 }
+
 async function uploadFinalThumbnail(reviewId){
  const input=$('finalThumbnailUpload-'+reviewId),status=$('thumbnailUploadStatus-'+reviewId),file=input&&input.files&&input.files[0];
  if(!file){status.textContent='Choose your completed PNG, JPEG or WebP thumbnail first.';return}
