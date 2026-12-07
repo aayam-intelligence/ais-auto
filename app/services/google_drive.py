@@ -1,6 +1,6 @@
 """Google Drive intake primitives. Video bytes are never persisted by this service."""
 from __future__ import annotations
-import hashlib, hmac, json, time
+import base64, hashlib, hmac, json, time
 from pathlib import Path
 from urllib.parse import urlencode
 from google.auth.transport.requests import Request
@@ -40,10 +40,20 @@ def verify_state(state: str):
     except Exception:
         return False
 
-def make_flow(redirect_uri: str, state: str | None = None):
+def pkce_verifier(state: str) -> str:
+    """Derive the same per-auth-flow PKCE verifier in connect and callback."""
+    secret = settings.oauth_state_secret or settings.ais_owner_token
+    if not secret:
+        raise RuntimeError("OAUTH_STATE_SECRET or AIS_OWNER_TOKEN must be configured")
+    digest = hmac.new(secret.encode(), f"ais-auto-pkce:{state}".encode(), hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+def make_flow(redirect_uri: str, state: str | None = None, code_verifier: str | None = None):
     kwargs = {"client_config": client_config(), "scopes": SCOPES, "redirect_uri": redirect_uri}
     if state:
         kwargs["state"] = state
+    if code_verifier:
+        kwargs["code_verifier"] = code_verifier
     return Flow.from_client_config(**kwargs)
 
 def save_credentials(credentials: Credentials):
