@@ -365,7 +365,7 @@ def drive_status(db: Session = Depends(get_db), x_ais_owner_token: str | None = 
             connected = True
         except Exception:
             connected = False
-    rows = db.scalars(select(DriveAsset)).all()
+    rows = db.scalars(select(DriveAsset).where(DriveAsset.source_folder_id == (source.folder_id if source else ''))).all()
     counts = {
         "total": len(rows),
         "pending": sum(1 for x in rows if x.status in {"discovered", "pending"}),
@@ -425,18 +425,19 @@ def drive_sync(db: Session = Depends(get_db), x_ais_owner_token: str | None = He
     for item in files:
         row = db.scalars(select(DriveAsset).where(DriveAsset.drive_file_id == item["id"])).first()
         if not row:
-            row = DriveAsset(drive_file_id=item["id"], filename=item.get("name", "Untitled video"),
+            row = DriveAsset(drive_file_id=item["id"], source_folder_id=source.folder_id, filename=item.get("name", "Untitled video"),
                              mime_type=item.get("mimeType", "video/*"), file_size=int(item.get("size") or 0),
                              modified_at=item.get("modifiedTime", ""), status="discovered", last_seen_at=now)
             db.add(row)
         else:
+            row.source_folder_id = source.folder_id
             row.filename = item.get("name", row.filename)
             row.file_size = int(item.get("size") or row.file_size or 0)
             row.modified_at = item.get("modifiedTime", row.modified_at)
             row.last_seen_at = now
     source.last_synced_at = now
     db.commit()
-    rows = db.scalars(select(DriveAsset)).all()
+    rows = db.scalars(select(DriveAsset).where(DriveAsset.source_folder_id == source.folder_id)).all()
     return {
         "scanned": len(files),
         "counts": {
@@ -453,7 +454,8 @@ def drive_sync(db: Session = Depends(get_db), x_ais_owner_token: str | None = He
 @app.get("/api/drive/assets")
 def drive_assets(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
     owner(x_ais_owner_token)
-    rows = db.scalars(select(DriveAsset).order_by(DriveAsset.last_seen_at.desc()).limit(100)).all()
+    source = db.get(DriveSource, 1)
+    rows = db.scalars(select(DriveAsset).where(DriveAsset.source_folder_id == (source.folder_id if source else '')).order_by(DriveAsset.last_seen_at.desc()).limit(100)).all()
     return [{
         "id": x.id, "drive_file_id": x.drive_file_id, "filename": x.filename,
         "mime_type": x.mime_type, "size": x.file_size, "modified_at": x.modified_at,
