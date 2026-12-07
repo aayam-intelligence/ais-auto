@@ -12,7 +12,7 @@ function driveAuth(){return settingsDriveAuth()}
 function driveSetMessage(text,error=false){settingsDriveMessage(text,error)}
 function driveSetConnection(connected){$('driveConnectionBadge').textContent=connected?'Connected':'Not Connected';$('drivePulse').classList.toggle('connected',connected);$('driveConnectBtn').disabled=false}
 function driveRenderCounts(c={}){$('driveTotalCount').textContent=c.total??0;$('driveImportedCount').textContent=c.imported??c.forwarded??0;$('driveQueueCount').textContent=c.pending??c.queue??0;$('driveActiveCount').textContent=c.active??0;$('driveProgressPct').textContent=(c.progress??0)+'%';$('driveProgressBar').style.width=Math.max(0,Math.min(100,Number(c.progress)||0))+'%';$('driveProcessingText').textContent=c.stage||'Waiting for Google Drive connection';$('driveLiveBadge').textContent=c.active?'Live':'Idle'}
-async function loadDriveWorkspace(){try{const d=await api('/api/drive/status',{headers:driveAuth()});driveSetConnection(!!d.connected);$('driveConnectBtn').textContent=d.connected?'Connection verified':'Open Settings';driveRenderCounts(d.counts);$('driveFolderName').textContent=d.folder?.name||'No folder saved in Settings';$('driveFolderId').textContent=d.folder?.id||'—';$('driveLastSync').textContent=d.last_synced_at?fmtTime(d.last_synced_at):'Not synced yet';$('driveSyncBtn').disabled=!d.connected||!d.folder;$('driveWorkerBadge').textContent='NEXT DEPARTMENT READY';$('driveWorkerState').textContent='Direct handover target ready';$('driveWorkerDescription').textContent='The source video streams from Google Drive to Gemini for analysis. No local intermediate video copy is created.';if(d.connected&&d.folder)await loadDriveAssets();else $('driveAssetsList').innerHTML='<div class="empty">Connect Google Drive in Settings and save a source folder to view video clips.</div>';await loadStoryWorkspace()}catch(e){driveSetConnection(false);driveSetMessage(e.message,true)}}
+async function loadDriveWorkspace(){try{const d=await api('/api/drive/status',{headers:driveAuth()});driveSetConnection(!!d.connected);$('driveConnectBtn').textContent=d.connected?'Connection verified':'Open Settings';driveRenderCounts(d.counts);$('driveFolderName').textContent=d.folder?.name||'No folder saved in Settings';$('driveFolderId').textContent=d.folder?.id||'—';$('driveLastSync').textContent=d.last_synced_at?fmtTime(d.last_synced_at):'Not synced yet';$('driveSyncBtn').disabled=!d.connected||!d.folder;$('driveWorkerBadge').textContent='NEXT DEPARTMENT READY';$('driveWorkerState').textContent='Direct handover target ready';$('driveWorkerDescription').textContent='The source video streams from Google Drive to Gemini for analysis. No local intermediate video copy is created.';if(d.connected&&d.folder)await loadDriveAssets();else $('driveAssetsList').innerHTML='<div class="empty">Connect Google Drive in Settings and save a source folder to view video clips.</div>';await loadStoryWorkspace();await loadThumbnailWorkspace()}catch(e){driveSetConnection(false);driveSetMessage(e.message,true)}}
 async function connectDrive(){openDriveSettings()}
 async function disconnectDrive(){try{await api('/api/drive/disconnect',{method:'POST',headers:driveAuth()});driveSetConnection(false);driveSetMessage('Google Drive disconnected.');driveLog('Google Drive account disconnected');await loadDriveWorkspace()}catch(e){driveSetMessage(e.message,true)}}
 async function loadDriveFolders(){try{const d=await api('/api/drive/folders',{headers:driveAuth()});const select=$('driveFolderSelect');select.innerHTML='<option value="">Choose a Drive folder</option>'+d.folders.map(x=>'<option value="'+escapeHtml(x.id)+'">'+escapeHtml(x.name)+'</option>').join('');driveLog('Loaded '+d.folders.length+' Google Drive folders');driveSetMessage('Folder list loaded. Select your source folder.')}catch(e){driveSetMessage(e.message,true);driveLog(e.message,'error')}}
@@ -54,6 +54,46 @@ async function loadStoryWorkspace(){
   if(s.running||(s.configured&&s.queue>0)){storyPollTimer=setTimeout(loadStoryWorkspace,5000)}
  }catch(e){$('storyIntelState').textContent='STATUS UNAVAILABLE';$('storyIntelMessage').textContent=e.message;$('storyRunBtn').disabled=true}
 }
+
+let thumbnailPollTimer=null;
+function renderThumbnailResults(rows){
+ const host=$('thumbnailResults');
+ if(!rows.length){host.innerHTML='<div class="thumbnail-empty">Completed Story Intelligence metadata will be used to create the actual thumbnail image here.</div>';return}
+ const token=driveAuth()['X-AIS-Owner-Token'];
+ host.innerHTML=rows.map(row=>{
+  if(row.status==='completed'&&row.id){
+   const src='/api/thumbnail/'+encodeURIComponent(row.id)+'/image?token='+encodeURIComponent(token);
+   return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(row.completed_at?fmtTime(row.completed_at):'Ready')+'</span></div><img class="thumbnail-result-image" src="'+src+'" alt="Generated thumbnail for '+storyEsc(row.filename)+'" loading="lazy"><div class="thumbnail-result-meta"><span>'+storyEsc(row.model||'Nano Banana')+'</span><span>16:9 · generated image</span></div></article>';
+  }
+  if(row.status==='failed')return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>FAILED</span></div><p class="thumbnail-result-error">'+storyEsc(row.error||'Thumbnail generation failed.')+'</p></article>';
+  if(row.status==='queued'||row.status==='running')return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(row.status.toUpperCase())+'</span></div><div class="thumbnail-empty">Nano Banana is preparing the thumbnail…</div></article>';
+  return '<article class="thumbnail-result-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>READY TO GENERATE</span></div></article>';
+ }).join('');
+}
+async function loadThumbnailWorkspace(){
+ try{
+  const headers=driveAuth(),pair=await Promise.all([api('/api/thumbnail/status',{headers}),api('/api/thumbnail/results',{headers})]),s=pair[0],rows=pair[1];
+  $('thumbnailQueueCount').textContent=s.queue??0;$('thumbnailRunningCount').textContent=s.running??0;$('thumbnailCompletedCount').textContent=s.completed??0;$('thumbnailFailedCount').textContent=s.failed??0;
+  $('thumbnailStudioState').textContent=s.configured?'NANO BANANA READY':'API KEY REQUIRED';
+  $('thumbnailStudioMessage').textContent=s.running?'Nano Banana is generating one thumbnail.':s.queue?s.queue+' thumbnail(s) ready for generation.':s.failed?s.failed+' thumbnail(s) failed. Tap Retry / Generate.':s.completed?'Thumbnail generation complete.':'Waiting for Story Intelligence results.';
+  $('thumbnailStudioSetup').textContent=(s.model||'gemini-3.1-flash-image')+' · 16:9 · '+(s.resolution||'2K')+' · single-worker · manual start';
+  $('thumbnailRunBtn').disabled=!s.configured||(!s.queue&&!s.failed&&!s.running);
+  $('thumbnailRunBtn').textContent=s.running?'Generating…':(s.failed?'Retry Failed / Generate':'Generate Thumbnail');
+  $('thumbnailResultCount').textContent=(s.completed||0)+' images · '+(s.failed||0)+' failed';
+  renderThumbnailResults(rows);
+  if(thumbnailPollTimer){clearInterval(thumbnailPollTimer);thumbnailPollTimer=null}
+  if(s.running||s.queue)thumbnailPollTimer=setInterval(loadThumbnailWorkspace,6000);
+ }catch(e){$('thumbnailStudioState').textContent='CHECK CONNECTION';$('thumbnailStudioMessage').textContent=e.message;$('thumbnailRunBtn').disabled=true}
+}
+async function startThumbnailGeneration(){
+ try{
+  $('thumbnailRunBtn').disabled=true;$('thumbnailRunBtn').textContent='Starting…';
+  const r=await api('/api/thumbnail/generate',{method:'POST',headers:driveAuth()});
+  $('thumbnailStudioMessage').textContent=r.message||'Thumbnail generation queued.';
+  await loadThumbnailWorkspace();
+ }catch(e){$('thumbnailStudioMessage').textContent=e.message;$('thumbnailRunBtn').disabled=false}
+}
+
 async function startStoryQueue(){
  const button=$('storyRunBtn');button.disabled=true;button.textContent='Starting…';
  try{const d=await api('/api/story/process',{method:'POST',headers:driveAuth()});$('storyIntelMessage').textContent=d.message||'Story Intelligence queue started.';driveLog('AIS Story Intelligence: '+(d.message||d.state));await loadStoryWorkspace()}
@@ -580,6 +620,15 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 :root[data-theme=dark] .story-intel-metrics b{color:#e2f0ff}:root[data-theme=dark] .story-intel-metrics span,:root[data-theme=dark] .story-result-head,:root[data-theme=dark] .story-result-more>div{color:#9db6cc}:root[data-theme=dark] .story-result-title{background:linear-gradient(115deg,rgba(39,69,94,.8),rgba(17,37,56,.8))}
 @media(max-width:620px){.story-intel-card{padding:14px 13px;border-radius:18px}.story-intel-brand{gap:9px}.story-intel-mark{width:38px;height:38px;flex-basis:38px}.story-intel-brand h2{font-size:17px}.story-intel-brand p{font-size:9px}.story-intel-eyebrow{font-size:7px}.story-intel-state{font-size:8px;padding:6px 8px}.story-intel-metrics{gap:6px;margin-top:12px}.story-intel-metrics>div{padding:9px 3px}.story-intel-metrics b{font-size:19px}.story-intel-metrics span{font-size:8px}.story-intel-footer{align-items:flex-start;flex-direction:column}.story-intel-actions{width:100%}.story-intel-actions .btn{flex:1}.story-result-grid{grid-template-columns:1fr}.story-intel-details>summary{padding:13px 14px}}
 @media(prefers-reduced-motion:reduce){.story-intel-shell,.story-intel-card:before,.story-intel-results{animation:none!important}.story-intel-details>summary>span i{transition:none!important}}
+
+/* AIS Thumbnail Studio · Nano Banana */
+.thumbnail-studio-shell{display:grid;gap:10px;max-width:100%;margin-top:12px;animation:driveImportEnter .7s ease both}
+.thumbnail-studio-card,.thumbnail-studio-details{border:1px solid rgba(120,159,193,.26);border-top-color:rgba(255,255,255,.96);border-radius:21px;background:linear-gradient(135deg,rgba(255,255,255,.92),rgba(233,246,255,.84) 58%,rgba(218,239,253,.74));backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);box-shadow:0 20px 48px -28px rgba(69,121,163,.28),inset 0 1px 0 rgba(255,255,255,.94)}
+.thumbnail-studio-card{padding:17px 19px;position:relative;overflow:hidden}.thumbnail-studio-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.thumbnail-studio-brand{display:flex;align-items:center;gap:12px;min-width:0}.thumbnail-studio-mark{width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:14px;border:1px solid rgba(196,154,82,.42);background:linear-gradient(145deg,#fff,#f5ead6);color:#9a7336;font-size:21px;box-shadow:0 8px 20px rgba(151,119,66,.12)}.thumbnail-studio-brand h2{font-size:18px;margin:3px 0;color:var(--ink)}.thumbnail-studio-brand p{font-size:11px;margin:0;color:var(--muted)}.thumbnail-studio-eyebrow{font-size:8px;letter-spacing:1.25px;color:#9a8058}.thumbnail-studio-state{font-size:9px;letter-spacing:.5px;border-radius:99px;padding:7px 10px;background:rgba(20,153,116,.1);color:#14866b;white-space:nowrap}
+.thumbnail-studio-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}.thumbnail-studio-metrics>div{border:1px solid rgba(120,159,193,.2);background:rgba(255,255,255,.55);border-radius:15px;padding:10px 5px;text-align:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.8)}.thumbnail-studio-metrics b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}.thumbnail-studio-metrics span{font-size:9px;color:var(--muted)}
+.thumbnail-studio-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:11px}.thumbnail-studio-actions{display:flex;gap:8px;flex-shrink:0}.thumbnail-studio-footnote{margin-top:10px;padding-top:9px;border-top:1px solid rgba(120,159,193,.16);font-size:9px;color:var(--muted)}
+.thumbnail-studio-details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 17px;cursor:pointer;font-size:13px;color:var(--ink)}.thumbnail-studio-details>summary::-webkit-details-marker{display:none}.thumbnail-studio-details>summary small{font-size:9px;color:var(--muted)}.thumbnail-studio-results{padding:0 14px 14px;display:grid;gap:12px}.thumbnail-result-card{border:1px solid rgba(120,159,193,.22);border-radius:17px;padding:12px;background:rgba(255,255,255,.62);overflow:hidden}.thumbnail-result-head{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:10px;color:var(--muted);margin-bottom:9px}.thumbnail-result-head b{color:var(--ink);font-size:12px}.thumbnail-result-image{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;border:1px solid rgba(120,159,193,.2);background:rgba(210,228,241,.4)}.thumbnail-result-meta{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:9px;font-size:10px;color:var(--muted)}.thumbnail-result-error{color:var(--bad);font-size:11px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.thumbnail-empty{padding:16px;text-align:center;color:var(--muted);font-size:11px}
+@media(max-width:620px){.thumbnail-studio-card{padding:14px}.thumbnail-studio-footer{align-items:stretch;flex-direction:column}.thumbnail-studio-actions{width:100%}.thumbnail-studio-actions .btn{flex:1}.thumbnail-studio-metrics{gap:6px}.thumbnail-studio-metrics>div{padding:9px 3px}.thumbnail-studio-metrics b{font-size:19px}.thumbnail-studio-details>summary{padding:13px 14px}}
 </style></head>
 <body><div class="ambient" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><div class="orb three"></div></div><div class="cursor-glow" aria-hidden="true"></div><div class="shell">
 <aside class="sidebar"><div class="brand">AIT</div><div class="brand-sub">AAYAM INTELLIGENCE<br>TECHNOLOGIES</div>
@@ -649,6 +698,22 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
  </div>
  <details class="story-intel-details"><summary><b>Analysis Details</b><span><small id="storyResultCount">0 completed · 0 failed</small><i>⌄</i></span></summary><div class="story-intel-results"><div id="storyFailures"></div><div id="storyResults"><div class="story-intel-empty">Completed video analysis and its title, thumbnail concept, caption, hashtags and tags will appear here.</div></div></div></details>
 </section>
+
+<section class="thumbnail-studio-shell" aria-labelledby="thumbnailStudioTitle">
+ <div class="thumbnail-studio-card">
+  <div class="thumbnail-studio-top">
+   <div class="thumbnail-studio-brand"><span class="thumbnail-studio-mark" aria-hidden="true">✦</span><div><div class="thumbnail-studio-eyebrow">NEXT DEPARTMENT · VISUAL CREATION</div><h2 id="thumbnailStudioTitle">AIS Thumbnail Studio</h2><p>Nano Banana · AI-generated 16:9 creator thumbnails</p></div></div>
+   <span class="thumbnail-studio-state" id="thumbnailStudioState">Checking Nano Banana…</span>
+  </div>
+  <div class="thumbnail-studio-metrics">
+   <div><b id="thumbnailQueueCount">0</b><span>Queue</span></div><div><b id="thumbnailRunningCount">0</b><span>Running · max 1</span></div><div><b id="thumbnailCompletedCount">0</b><span>Completed</span></div><div><b id="thumbnailFailedCount">0</b><span>Failed</span></div>
+  </div>
+  <div class="thumbnail-studio-footer"><span id="thumbnailStudioMessage">Waiting for Story Intelligence results.</span><div class="thumbnail-studio-actions"><button class="btn secondary" type="button" onclick="loadThumbnailWorkspace()">Refresh</button><button class="btn" type="button" id="thumbnailRunBtn" onclick="startThumbnailGeneration()" disabled>Generate Thumbnail</button></div></div>
+  <div class="thumbnail-studio-footnote" id="thumbnailStudioSetup">Nano Banana 2 · 16:9 · 2K · one image at a time · manual start</div>
+ </div>
+ <details class="thumbnail-studio-details"><summary><b>Generated Thumbnails</b><small id="thumbnailResultCount">0 images</small></summary><div class="thumbnail-studio-results" id="thumbnailResults"><div class="thumbnail-empty">Completed Story Intelligence metadata will be used to create the actual thumbnail image here.</div></div></details>
+</section>
+
 <div hidden aria-hidden="true">
 <h1 id="heading">Autopilot</h1><span id="mode">DRY RUN MODE</span><span id="autoMode">DRY RUN</span><span id="autoSafety"></span>
 <span id="autoQueued">0</span><span id="autoProcessing">0</span><span id="autoCompleted">0</span><span id="autoFailed">0</span><span id="queueCount">0</span>
