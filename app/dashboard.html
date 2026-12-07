@@ -396,7 +396,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
  </div>
 </details>
 
-<details class="card span12 auto-panel auto-panel-v2 auto-library-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('library')">
+<details class="card span12 auto-panel auto-panel-v2 auto-library-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('library')" open>
  <summary><span class="auto-summary-index">02</span><span class="auto-summary-copy"><b>Content & Library</b><small>Source videos · asset health · availability · metadata readiness</small></span><span class="pill" id="autoLibraryCount">LIBRARY</span></summary>
  <div class="auto-panel-body auto-panel-body-v2">
   <div class="auto-workspace-heading"><div><span>ASSET MANAGEMENT</span><h3>Source content library</h3><p>Review the real content records stored by AIS AUTO. Asset actions remain owner-authorized.</p></div><button class="btn secondary" onclick="refreshAutopilotWorkspace('library')">↻ Refresh library</button></div>
@@ -407,7 +407,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
  </div>
 </details>
 
-<details class="card span12 auto-panel auto-panel-v2 auto-metadata-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('metadata')">
+<details class="card span12 auto-panel auto-panel-v2 auto-metadata-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('metadata')" open>
  <summary><span class="auto-summary-index">03</span><span class="auto-summary-copy"><b>Metadata & Approval</b><small>Metadata Studio · title · description · tags · explicit owner approval</small></span><span class="pill">APPROVAL GATE</span></summary>
  <div class="auto-panel-body auto-panel-body-v2">
   <div class="auto-workspace-heading"><div><span>EDITORIAL WORKSPACE</span><h3>Metadata Studio</h3><p>Prepare, validate and approve metadata before a content item can be scheduled.</p></div><div class="auto-metadata-orb" aria-hidden="true">✧</div></div>
@@ -426,7 +426,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
  </div>
 </details>
 
-<details class="card span12 auto-panel auto-panel-v2 auto-scheduler-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('scheduler')">
+<details class="card span12 auto-panel auto-panel-v2 auto-scheduler-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('scheduler')" open>
  <summary><span class="auto-summary-index">04</span><span class="auto-summary-copy"><b>Scheduler & Queue</b><small>Candidate windows · schedule timestamps · queue health · processing state</small></span><span class="pill" id="autoSchedulerCount">SCHEDULER</span></summary>
  <div class="auto-panel-body auto-panel-body-v2">
   <div class="auto-workspace-heading"><div><span>SCHEDULING INTELLIGENCE</span><h3>Next publishing windows</h3><p>Schedule only approved content with an available source file. All times use your browser's local timezone.</p></div><div class="auto-timezone-chip">◷ <span id="autoTimezone">Local time</span></div></div>
@@ -438,7 +438,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
  </div>
 </details>
 
-<details class="card span12 auto-panel auto-panel-v2 auto-publishing-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('control')">
+<details class="card span12 auto-panel auto-panel-v2 auto-publishing-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('control')" open>
  <summary><span class="auto-summary-index">05</span><span class="auto-summary-copy"><b>Publishing Control</b><small>Manual execution · dry-run validation · publishing safety lock</small></span><span class="pill">MANUAL ONLY</span></summary>
  <div class="auto-panel-body auto-panel-body-v2">
   <div class="auto-control-hero"><div class="auto-control-emblem"><div class="auto-control-ripple"></div><div class="auto-control-ripple"></div><span>◉<small>CONTROL</small></span></div><div class="auto-control-copy"><span>PUBLISHING CONTROL CENTER</span><h3 id="autoControlHeadline">Ready when approved.</h3><p>Run a manual validation cycle for due, approved jobs. The worker checks metadata and source availability; it does not upload videos.</p><div class="auto-control-badges"><span>✧ MANUAL EXECUTION</span><span>LIVE PUBLISH OFF</span><span>DRY RUN</span></div></div></div>
@@ -450,7 +450,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
  </div>
 </details>
 
-<details class="card span12 auto-panel auto-panel-v2 auto-logs-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('logs')">
+<details class="card span12 auto-panel auto-panel-v2 auto-logs-panel" ontoggle="if(this.open)refreshAutopilotWorkspace('logs')" open>
  <summary><span class="auto-summary-index">06</span><span class="auto-summary-copy"><b>Automation Activity & Logs</b><small>Execution history · stage events · timestamps · technical details</small></span><span class="pill">LOGBOOK</span></summary>
  <div class="auto-panel-body auto-panel-body-v2">
   <div class="auto-workspace-heading"><div><span>EXECUTION INTELLIGENCE</span><h3>Automation logbook</h3><p>Historical job records and worker telemetry loaded from persisted AIS AUTO API data.</p></div><button class="btn secondary" onclick="refreshAutopilotWorkspace('logs')">↻ Refresh logs</button></div>
