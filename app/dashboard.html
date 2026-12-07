@@ -407,13 +407,16 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
 .top.theme-only{justify-content:flex-end;align-items:center;min-height:42px;margin-bottom:14px;padding:0 2px}
 .top.theme-only .top-actions{width:auto;margin-left:auto;justify-content:flex-end}
 .visually-hidden{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+
+/* Theme selector now lives inside the brand/navigation glass panel */
+.nav .nav-theme-select{display:block;width:100%;min-width:0;max-width:none;margin:2px 0;padding:12px 13px;border-radius:13px;font:inherit;font-size:11px;letter-spacing:.2px;cursor:pointer;box-shadow:inset 0 1px rgba(255,255,255,.8),0 5px 14px rgba(65,112,150,.08)}
+@media(max-width:950px){.nav .nav-theme-select{width:auto;min-width:124px;max-width:150px;flex:0 0 auto;margin:0;padding:10px 11px}}
 </style></head>
 <body><div class="ambient" aria-hidden="true"><div class="orb one"></div><div class="orb two"></div><div class="orb three"></div></div><div class="cursor-glow" aria-hidden="true"></div><div class="shell">
 <aside class="sidebar"><div class="brand">AIT</div><div class="brand-sub">AAYAM INTELLIGENCE<br>TECHNOLOGIES</div>
-<nav class="nav"><button data-tab="overview">◈ &nbsp; Overview</button><button class="active" data-tab="autopilot">◉ &nbsp; Autopilot</button><button data-tab="manual">＋ &nbsp; Manual Publishing</button><button data-tab="queue">▤ &nbsp; Publishing Queue</button><button data-tab="library">▣ &nbsp; Content Library</button><button data-tab="settings">⚙ &nbsp; Settings</button></nav>
+<nav class="nav"><button data-tab="overview">◈ &nbsp; Overview</button><button class="active" data-tab="autopilot">◉ &nbsp; Autopilot</button><button data-tab="manual">＋ &nbsp; Manual Publishing</button><button data-tab="queue">▤ &nbsp; Publishing Queue</button><select class="theme-select nav-theme-select" id="themeSelect" aria-label="Choose dashboard theme"><option value="luxury">Luxury Mode</option><option value="dark">Dark Mode</option><option value="light">Light Mode</option></select><button data-tab="library">▣ &nbsp; Content Library</button><button data-tab="settings">⚙ &nbsp; Settings</button></nav>
 <div class="side-foot">AIS AUTO · YOUTUBE PUBLISHING<br>Independent publishing workspace<br><span id="version">LIQUID GLASS INTERFACE</span></div></aside>
-<main class="main"><header class="top theme-only"><h1 id="heading" class="visually-hidden">Dashboard</h1><div class="top-actions"><select class="theme-select" id="themeSelect" aria-label="Choose dashboard theme"><option value="luxury">Luxury Mode</option><option value="dark">Dark Mode</option><option value="light">Light Mode</option></select></div></header>
-<section class="section" id="overview"><div class="grid">
+<main class="main"><section class="section" id="overview"><div class="grid">
 <div class="card span3"><h3>Publishing mode</h3><div class="metric" id="mMode">DRY RUN</div><div class="muted">No live uploads</div></div>
 <div class="card span3"><h3>Autopilot</h3><div class="metric" id="mAuto">OFF</div><div class="muted">Owner controlled</div></div>
 <div class="card span3"><h3>Queued jobs</h3><div class="metric" id="mQueued">—</div><div class="muted">Awaiting schedule</div></div>
