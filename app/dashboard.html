@@ -558,9 +558,9 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
       <small id="driveScanMessage" class="field-hint">Folder URL is managed in Settings. Sync scans metadata only.</small>
      </section>
     <section class="drive-import-detail-block">
-     <div class="drive-import-detail-head"><b>Direct handover</b><span class="pill" id="driveWorkerBadge">WAITING FOR DESTINATION</span></div>
-     <div class="drive-compact-flow"><span><b>Google Drive</b><small>Original file stream</small></span><i>→</i><span><b>Next department</b><small>Owner destination pending</small></span></div>
-     <div class="drive-compact-worker"><span><b id="driveWorkerState">Worker idle · destination pending</b><small id="driveWorkerDescription">The handover destination has not been specified yet. No video will be downloaded, copied, or moved.</small></span><span class="drive-compact-worker-actions"><button class="btn" id="driveWorkerStartBtn" onclick="startDriveWorker()" disabled>Start</button><button class="btn secondary" id="driveWorkerStopBtn" onclick="stopDriveWorker()" disabled>Stop</button></span></div>
+     <div class="drive-import-detail-head"><b>Direct handover</b><span class="pill" id="driveWorkerBadge">NEXT DEPARTMENT READY</span></div>
+     <div class="drive-compact-flow"><span><b>Google Drive</b><small>Original video stream</small></span><i>→</i><span><b>AIS Story Intelligence</b><small>Gemini full-video analysis</small></span></div>
+     <div class="drive-compact-worker"><span><b id="driveWorkerState">Direct handover target ready</b><small id="driveWorkerDescription">The source video streams from Google Drive to Gemini for analysis. No local intermediate video copy is created.</small></span></div>
     </section>
    </div>
    <div class="drive-import-files">
@@ -572,6 +572,20 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
   </div>
  </details>
 </div>
+<section class="story-intel-shell" aria-labelledby="storyIntelTitle">
+ <div class="story-intel-card">
+  <div class="story-intel-top">
+   <div class="story-intel-brand"><span class="story-intel-mark" aria-hidden="true">AI</span><div><div class="story-intel-eyebrow">NEXT DEPARTMENT · VIDEO UNDERSTANDING</div><h2 id="storyIntelTitle">AIS Story Intelligence</h2><p>Gemini-powered story analysis & creator metadata</p></div></div>
+   <span class="story-intel-state" id="storyIntelState">Checking Gemini…</span>
+  </div>
+  <div class="story-intel-metrics">
+   <div><b id="storyQueueCount">0</b><span>Queue</span></div><div><b id="storyRunningCount">0</b><span>Running · max 1</span></div><div><b id="storyCompletedCount">0</b><span>Completed</span></div><div><b id="storyFailedCount">0</b><span>Failed</span></div>
+  </div>
+  <div class="story-intel-footer"><span id="storyIntelMessage">Waiting for Google Drive videos</span><div class="story-intel-actions"><button class="btn secondary" type="button" onclick="loadStoryWorkspace()">Refresh</button><button class="btn" type="button" id="storyRunBtn" onclick="startStoryQueue()" disabled>Analyze Queue</button></div></div>
+  <div class="story-intel-footnote" id="storyIntelSetup">Single-worker processing · one video at a time · no local intermediate video storage</div>
+ </div>
+ <details class="story-intel-details"><summary><b>Analysis Details</b><span><small id="storyResultCount">0 completed</small><i>⌄</i></span></summary><div class="story-intel-results" id="storyResults"><div class="story-intel-empty">Completed video analysis and its title, thumbnail concept, caption, hashtags and tags will appear here.</div></div></details>
+</section>
 <div hidden aria-hidden="true">
 <h1 id="heading">Autopilot</h1><span id="mode">DRY RUN MODE</span><span id="autoMode">DRY RUN</span><span id="autoSafety"></span>
 <span id="autoQueued">0</span><span id="autoProcessing">0</span><span id="autoCompleted">0</span><span id="autoFailed">0</span><span id="queueCount">0</span>
