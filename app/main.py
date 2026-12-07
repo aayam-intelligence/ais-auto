@@ -788,8 +788,9 @@ def thumbnail_results(db: Session = Depends(get_db), x_ais_owner_token: str | No
 
 
 @app.get("/api/thumbnail/{thumbnail_id}/image")
-def thumbnail_image(thumbnail_id: str, token: str | None = None, db: Session = Depends(get_db)):
-    owner(token)
+def thumbnail_image(thumbnail_id: str, db: Session = Depends(get_db),
+                    x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
     item = db.get(ThumbnailAsset, thumbnail_id)
     if not item or item.status != "completed" or not item.image_path:
         raise HTTPException(404, "Generated thumbnail not found.")
