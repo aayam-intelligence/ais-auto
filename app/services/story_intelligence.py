@@ -220,34 +220,69 @@ Return ONLY valid JSON with this structure:
 Keep title_options to 3, hashtags to 3-8, tags to 5-15, and story_beats to the meaningful
 chronological moments only. Do not add generic unrelated hashtags. Output plain JSON, no markdown.
 """
-        response = requests.post(
-            f"{GEMINI_API_BASE}/models/{settings.gemini_model}:generateContent",
-            params={"key": api_key},
-            headers={"Content-Type": "application/json"},
-            json={
-                "contents": [{
-                    "parts": [
-                        {"fileData": {"mimeType": mime_type, "fileUri": file_uri}},
-                        {"text": prompt},
-                    ]
-                }],
-                "generationConfig": {
-                    "temperature": 0.35,
-                    "responseMimeType": "application/json",
-                    "maxOutputTokens": 8192,
+        # Automatic model failover: try the configured model first, then current
+        # stable Flash alternatives when a model is temporarily overloaded.
+        configured_model = settings.gemini_model.strip() or "gemini-3.8-flash"
+        fallback_models = [
+            "gemini-3.8-flash",
+            "gemini-3.5-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+        ]
+        model_chain = list(dict.fromkeys([configured_model, *fallback_models]))
+        response = None
+        model_used = None
+        model_errors = []
+        for candidate_model in model_chain:
+            candidate_response = requests.post(
+                f"{GEMINI_API_BASE}/models/{candidate_model}:generateContent",
+                params={"key": api_key},
+                headers={"Content-Type": "application/json"},
+                json={
+                    "contents": [{
+                        "parts": [
+                            {"fileData": {"mimeType": mime_type, "fileUri": file_uri}},
+                            {"text": prompt},
+                        ]
+                    }],
+                    "generationConfig": {
+                        "temperature": 0.35,
+                        "responseMimeType": "application/json",
+                        "maxOutputTokens": 8192,
+                    },
                 },
-            },
-            timeout=(30, 900),
-        )
-        if response.status_code >= 400:
-            raise RuntimeError(f"Gemini analysis failed ({response.status_code}): {response.text[:700]}")
+                timeout=(30, 900),
+            )
+            if candidate_response.status_code < 400:
+                response = candidate_response
+                model_used = candidate_model
+                break
+            detail = candidate_response.text[:700]
+            model_errors.append(f"{candidate_model}: HTTP {candidate_response.status_code} {detail}")
+            # Model overload/unavailability and transient server failures can be
+            # recovered by switching to another supported model. Do not hide
+            # authentication, permission, malformed request, or quota errors.
+            if candidate_response.status_code not in {500, 502, 503, 504}:
+                raise RuntimeError(
+                    f"Gemini analysis failed on {candidate_model} "
+                    f"({candidate_response.status_code}): {detail}"
+                )
+            time.sleep(1)
+        if response is None or model_used is None:
+            raise RuntimeError(
+                "All Gemini models are temporarily unavailable. Tried automatic fallback: "
+                + " | ".join(model_errors)
+            )
         body = response.json()
         parts = body.get("candidates", [{}])[0].get("content", {}).get("parts", [])
         text = next((part.get("text", "") for part in parts if part.get("text")), "")
         if not text:
             raise RuntimeError("Gemini returned no analysis text for this video")
         result = _json_from_model(text)
-        result["_model"] = settings.gemini_model
+        result["_model"] = model_used
+        result["_configured_model"] = configured_model
+        result["_model_switched"] = model_used != configured_model
+        result["_model_attempts"] = [configured_model, *[m for m in model_chain if m != configured_model]]
         result["_source_file"] = asset.filename
         return result
     finally:
