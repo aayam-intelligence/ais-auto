@@ -194,7 +194,17 @@ or tension answered by this exact video; do not use misleading clickbait. Hashta
 caption must all match the actual subject and language of the video. If a detail is uncertain,
 say so in accuracy_notes rather than guessing.
 
-Return ONLY valid JSON with this structure:
+TECHNICAL WEBCAM SIZE AND PLACEMENT TASK — REQUIRED:
+Review the ENTIRE original video timeline for the creator's own streamer webcam / facecam picture-in-picture box. This is a separate technical measurement task; do not spend tokens describing gameplay for this field. Identify ONLY the small live creator webcam rectangle, not NPCs, game characters, HUD, minimap, captions, logos, borders or decorative graphics.
+Measure the webcam rectangle on the original full video frame. Return:
+- visible: true only when the creator webcam is clearly distinguishable; otherwise false.
+- position: e.g. lower-left, lower-right, upper-left, upper-right, or other.
+- bbox_normalized: four integers [left, top, width, height], each on a 0..1000 scale relative to the full source frame, origin at top-left. Coordinates must tightly surround the complete webcam box, not the whole gameplay frame. Include only a small margin.
+- reference_time: timestamp of a clear frame where this placement was checked.
+- confidence: 0.0 to 1.0 based on visual certainty.
+- notes: short factual explanation of the measured size and location.
+Check at least two clear points in the video. If the overlay stays fixed, return its stable bounding box. If it moves or resizes, use the clearest representative position and explain that in notes. Do not guess coordinates. If you cannot isolate it confidently, set visible=false and bbox_normalized=null.
+Do NOT crop or edit anything during this analysis. The next Thumbnail Studio stage will use your measured coordinates to crop the webcam from its two reference frames.\n\nReturn ONLY valid JSON with this structure:
 {{
  "video_summary": "Concise factual summary of the whole video",
  "story_beats": [{{"time":"MM:SS or unknown","event":"What happens at this point"}}],
@@ -203,11 +213,11 @@ Return ONLY valid JSON with this structure:
  "title_options": ["Alternative title 1","Alternative title 2","Alternative title 3"],
  "streamer_webcam": {{
    "visible": true,
-   "position": "lower-left / lower-right / upper-left / upper-right / other / not_visible",
-   "bbox_normalized": [0, 0, 0, 0],
+   "position": "lower-left",
+   "bbox_normalized": [18, 640, 205, 245],
    "reference_time": "MM:SS",
-   "confidence": 0.0,
-   "notes": "Describe only the streamer facecam overlay size and exact placement relative to the full video frame. Coordinates are normalized 0-1000 as [left, top, width, height], origin top-left. If absent or uncertain, visible=false and bbox_normalized=null."
+   "confidence": 0.95,
+   "notes": "The creator facecam overlay occupies the lower-left corner."
  }},
  "thumbnail_concept": {{
    "main_scene":"Specific moment/subject from the video to feature",
