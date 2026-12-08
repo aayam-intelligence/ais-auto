@@ -741,12 +741,12 @@ def thumbnail_status(db: Session = Depends(get_db), x_ais_owner_token: str | Non
         select(ThumbnailReview).where(ThumbnailReview.story_analysis_id.in_(story_ids))
     ).all() if story_ids else []
     counts = {state: sum(1 for row in reviews if row.status == state)
-              for state in ("queued", "running", "ready", "failed", "approved")}
+              for state in ("queued", "running", "rechecking", "ready", "failed", "approved")}
     waiting = sum(1 for story_id in story_ids if all(r.story_analysis_id != story_id for r in reviews))
     return {
         "total": len(story_ids),
         "queue": counts["queued"] + waiting,
-        "running": min(1, counts["running"]),
+        "running": min(1, counts["running"] + counts["rechecking"]),
         "ready": counts["ready"],
         "failed": counts["failed"],
         "approved": counts["approved"],
@@ -852,18 +852,9 @@ def thumbnail_reference_image(review_id: str, image_index: int, db: Session = De
 
 def _recheck_story_then_thumbnail(review_id: str):
     """Re-run Gemini's full-video review (including webcam geometry), then regenerate references."""
-    if not _story_worker_lock.acquire(blocking=False):
-        db = SessionLocal()
-        try:
-            review = db.get(ThumbnailReview, review_id)
-            if review:
-                review.status = "failed"
-                review.error_message = "Story Intelligence is busy. Refresh and retry the full-video webcam check."
-                review.completed_at = datetime.now(timezone.utc)
-                db.commit()
-        finally:
-            db.close()
-        return
+    # Wait for the single Story Intelligence worker instead of incorrectly marking
+    # this review failed when another video is already being analyzed.
+    _story_worker_lock.acquire()
     db = SessionLocal()
     try:
         review = db.get(ThumbnailReview, review_id)
@@ -877,12 +868,9 @@ def _recheck_story_then_thumbnail(review_id: str):
             review.completed_at = datetime.now(timezone.utc)
             db.commit()
             return
-        story.status = "running"
-        story.started_at = datetime.now(timezone.utc)
-        story.error_message = ""
-        asset.status = "analyzing"
-        asset.error_message = ""
-        db.commit()
+        # A thumbnail-only recheck must not demote a previously completed Story
+        # Intelligence result or mark the Drive asset failed. Keep the last good
+        # analysis and reference set until the replacement has succeeded.
         try:
             output = analyze_drive_video(asset)
             story.output_json = output
@@ -893,15 +881,9 @@ def _recheck_story_then_thumbnail(review_id: str):
             asset.error_message = ""
             review.status = "queued"
             review.error_message = ""
-            review.images_json = []
             db.commit()
         except Exception as exc:
             logger.exception("Full-video webcam placement recheck failed for %s", asset.filename)
-            story.status = "failed"
-            story.error_message = str(exc)[:1200]
-            story.completed_at = datetime.now(timezone.utc)
-            asset.status = "failed"
-            asset.error_message = str(exc)[:1200]
             review.status = "failed"
             review.error_message = "Gemini full-video webcam check failed: " + str(exc)[:3000]
             review.completed_at = datetime.now(timezone.utc)
@@ -911,6 +893,10 @@ def _recheck_story_then_thumbnail(review_id: str):
         db.close()
         _story_worker_lock.release()
     _run_thumbnail_queue()
+    # A Story queue request may have arrived while this recheck held the lock.
+    # Its first background attempt can have exited on the busy lock, so drain it now.
+    if SessionLocal().query(StoryAnalysis).filter(StoryAnalysis.status == "queued").count():
+        _run_story_queue()
 
 
 @app.post("/api/thumbnail/{review_id}/rebuild")
@@ -928,7 +914,8 @@ def rebuild_thumbnail_references(review_id: str, background_tasks: BackgroundTas
     review.status = "rechecking"
     review.error_message = ""
     review.completed_at = None
-    review.images_json = []
+    # Keep the last successful four screenshots while the replacement is built.
+    # The worker swaps images_json only after all four new screenshots are ready.
     db.commit()
     background_tasks.add_task(_recheck_story_then_thumbnail, review.id)
     return {"state": "rechecking", "message": "Gemini is rechecking the full source video for the creator webcam's exact position and size. Four reference screenshots will be regenerated from those measured coordinates."}
