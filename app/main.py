@@ -850,6 +850,69 @@ def thumbnail_reference_image(review_id: str, image_index: int, db: Session = De
     return FileResponse(path, media_type="image/jpeg", filename=f"{review_id}-reference-{image_index + 1}.jpg")
 
 
+def _recheck_story_then_thumbnail(review_id: str):
+    """Re-run Gemini's full-video review (including webcam geometry), then regenerate references."""
+    if not _story_worker_lock.acquire(blocking=False):
+        db = SessionLocal()
+        try:
+            review = db.get(ThumbnailReview, review_id)
+            if review:
+                review.status = "failed"
+                review.error_message = "Story Intelligence is busy. Refresh and retry the full-video webcam check."
+                review.completed_at = datetime.now(timezone.utc)
+                db.commit()
+        finally:
+            db.close()
+        return
+    db = SessionLocal()
+    try:
+        review = db.get(ThumbnailReview, review_id)
+        if not review:
+            return
+        story = db.get(StoryAnalysis, review.story_analysis_id)
+        asset = db.get(DriveAsset, review.drive_asset_id)
+        if not story or not asset:
+            review.status = "failed"
+            review.error_message = "Story Intelligence or source video record is missing."
+            review.completed_at = datetime.now(timezone.utc)
+            db.commit()
+            return
+        story.status = "running"
+        story.started_at = datetime.now(timezone.utc)
+        story.error_message = ""
+        asset.status = "analyzing"
+        asset.error_message = ""
+        db.commit()
+        try:
+            output = analyze_drive_video(asset)
+            story.output_json = output
+            story.status = "completed"
+            story.error_message = ""
+            story.completed_at = datetime.now(timezone.utc)
+            asset.status = "analyzed"
+            asset.error_message = ""
+            review.status = "queued"
+            review.error_message = ""
+            review.images_json = []
+            db.commit()
+        except Exception as exc:
+            logger.exception("Full-video webcam placement recheck failed for %s", asset.filename)
+            story.status = "failed"
+            story.error_message = str(exc)[:1200]
+            story.completed_at = datetime.now(timezone.utc)
+            asset.status = "failed"
+            asset.error_message = str(exc)[:1200]
+            review.status = "failed"
+            review.error_message = "Gemini full-video webcam check failed: " + str(exc)[:3000]
+            review.completed_at = datetime.now(timezone.utc)
+            db.commit()
+            return
+    finally:
+        db.close()
+        _story_worker_lock.release()
+    _run_thumbnail_queue()
+
+
 @app.post("/api/thumbnail/{review_id}/rebuild")
 def rebuild_thumbnail_references(review_id: str, background_tasks: BackgroundTasks,
                                  db: Session = Depends(get_db),
@@ -860,13 +923,15 @@ def rebuild_thumbnail_references(review_id: str, background_tasks: BackgroundTas
         raise HTTPException(409, "Only a ready or failed, unapproved reference set can be rebuilt.")
     if db.scalars(select(ThumbnailReview).where(ThumbnailReview.status == "running")).first():
         raise HTTPException(409, "Another video's screenshots are being prepared. Try again when it finishes.")
-    review.status = "queued"
+    if db.scalars(select(StoryAnalysis).where(StoryAnalysis.status == "running")).first():
+        raise HTTPException(409, "Story Intelligence is analyzing another video. Try again when it finishes.")
+    review.status = "rechecking"
     review.error_message = ""
     review.completed_at = None
     review.images_json = []
     db.commit()
-    background_tasks.add_task(_run_thumbnail_queue)
-    return {"state": "queued", "message": "Rebuilding all four screenshots with improved streamer webcam crop detection."}
+    background_tasks.add_task(_recheck_story_then_thumbnail, review.id)
+    return {"state": "rechecking", "message": "Gemini is rechecking the full source video for the creator webcam's exact position and size. Four reference screenshots will be regenerated from those measured coordinates."}
 
 
 @app.get("/api/thumbnail/{review_id}/download-all")
