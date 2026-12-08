@@ -186,64 +186,24 @@ def _fallback_streamer_inset(path: Path) -> dict | None:
         return None
 
 
-def _detect_webcam_boxes(paths: list[Path]) -> list[dict | None]:
-    """Find the small streamer facecam overlay in each extracted gaming frame."""
-    api_key = settings.gemini_api_key.strip()
-    if not api_key:
-        logger.warning("Thumbnail facecam detection skipped: Gemini API key is not configured.")
-        return [None, None]
-    parts = [{
-        "text": (
-            "You are locating a STREAMER WEBCAM / FACECAM OVERLAY inside two gaming-video screenshots. "
-            "This is usually a SMALL rectangular picture-in-picture box over the gameplay, often near "
-            "the lower-left or lower-right corner. It may show the streamer's real face and shoulders. "
-            "Do NOT return the whole gameplay frame. Do NOT return an in-game character, HUD, minimap, "
-            "subtitle, or logo. For EACH supplied screenshot, find the tight rectangle around the entire "
-            "webcam inset including the person, if visibly present. Coordinates are normalized integers "
-            "0..1000 in [left, top, width, height], relative to the ORIGINAL screenshot, origin top-left. "
-            "Return ONLY valid JSON with exactly this shape: "
-            '{"frames":[{"index":0,"bbox":[100,700,180,180],"confidence":0.8},'
-            '{"index":1,"bbox":null,"confidence":0.0}]}. '
-            "If a webcam box is genuinely not visible, use bbox null. A small overlay still counts; inspect "
-            "all corners carefully. Confidence should reflect whether the box is the actual streamer facecam."
-        )
-    }]
-    for index, path in enumerate(paths[:2]):
-        parts.append({"text": f"Frame {index}: identify the webcam inset rectangle, not the full game image."})
-        parts.append({"inlineData": {"mimeType": "image/jpeg", "data": base64.b64encode(path.read_bytes()).decode("ascii")}})
-    model = settings.gemini_model.strip() or "gemini-flash-latest"
-    try:
-        response = requests.post(
-            f"{GEMINI_API_BASE}/models/{model}:generateContent",
-            params={"key": api_key},
-            headers={"Content-Type": "application/json"},
-            json={"contents": [{"role": "user", "parts": parts}],
-                  "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json", "maxOutputTokens": 1024}},
-            timeout=(20, 120),
-        )
-        response.raise_for_status()
-        body = response.json()
-        text = next((p.get("text", "") for p in body.get("candidates", [{}])[0].get("content", {}).get("parts", []) if p.get("text")), "")
-        data = json.loads(text)
-        rows = data.get("frames") or []
-        result = []
-        for index in range(2):
-            row = next((r for r in rows if int(r.get("index", -1)) == index), rows[index] if index < len(rows) else {})
-            bbox = row.get("bbox") if isinstance(row, dict) else None
-            confidence = float(row.get("confidence") or 0) if isinstance(row, dict) else 0.0
-            if not isinstance(bbox, list) or len(bbox) != 4 or confidence < 0.35:
-                result.append(_fallback_streamer_inset(paths[index]))
-                continue
-            x, y, w, h = [max(0, min(1000, int(float(v)))) for v in bbox]
-            if w < 35 or h < 35 or x + w > 1000 or y + h > 1000 or w * h > 650000:
-                result.append(None)
-            else:
-                result.append({"bbox": [x, y, w, h], "confidence": confidence})
-        logger.info("Thumbnail facecam detections: %s", ["found" if item else "not confidently visible" for item in result])
-        return result
-    except Exception as exc:
-        logger.warning("Thumbnail facecam model unavailable; trying local purple-overlay detection: %s", str(exc)[:300])
-        return [_fallback_streamer_inset(path) for path in paths[:2]]
+def _detect_webcam_boxes(paths: list[Path], analysis: dict | None = None) -> list[dict | None]:
+    """Use Gemini's full-video webcam placement measurement; never guess a crop."""
+    webcam = (analysis or {}).get("streamer_webcam") or {}
+    bbox = webcam.get("bbox_normalized")
+    confidence = float(webcam.get("confidence") or 0)
+    if webcam.get("visible") is True and isinstance(bbox, list) and len(bbox) == 4 and confidence >= 0.55:
+        try:
+            x, y, w, h = [int(float(value)) for value in bbox]
+            if 0 <= x <= 1000 and 0 <= y <= 1000 and 35 <= w <= 450 and 35 <= h <= 450 and x + w <= 1000 and y + h <= 1000:
+                detection = {"bbox": [x, y, w, h], "confidence": confidence, "method": "Gemini full-video measurement"}
+                logger.info("Gemini full-video webcam placement: position=%s bbox=%s time=%s confidence=%.2f",
+                            webcam.get("position", "unknown"), detection["bbox"], webcam.get("reference_time", "unknown"), confidence)
+                return [detection, detection]
+        except (TypeError, ValueError):
+            pass
+    logger.warning("Gemini full-video webcam location missing or uncertain; preserving source frames. visible=%s position=%s confidence=%s",
+                   webcam.get("visible"), webcam.get("position"), webcam.get("confidence"))
+    return [None for _ in paths[:2]]
 
 
 def _crop_webcam(path: Path, detection: dict | None) -> bool:
@@ -275,7 +235,7 @@ def prepare_thumbnail_references(analysis: dict, asset, review_id: str, output_d
     folder = Path(output_dir)
     folder.mkdir(parents=True, exist_ok=True)
     paths = _extract_four_frames(asset, moments, folder)
-    webcam_boxes = _detect_webcam_boxes(paths[:2])
+    webcam_boxes = _detect_webcam_boxes(paths[:2], analysis)
     webcam_cropped = [_crop_webcam(paths[index], webcam_boxes[index]) for index in range(2)]
 
     concept = analysis.get("thumbnail_concept") or {}
@@ -295,8 +255,8 @@ def prepare_thumbnail_references(analysis: dict, asset, review_id: str, output_d
         if is_webcam:
             description = (
                 f"Actual source-video frame at {moment['time']}. "
-                + ("The visible streamer webcam inset has been cropped for a closer reaction reference." if webcam_cropped[index]
-                   else "The actual full video frame is preserved because a distinct webcam inset could not be confidently isolated.")
+                + (("The streamer webcam inset has been cropped using Gemini full-video placement measurement: " + str((analysis.get("streamer_webcam") or {}).get("position") or "identified position") + ", normalized crop [left, top, width, height] = " + str((analysis.get("streamer_webcam") or {}).get("bbox_normalized")) + ".") if webcam_cropped[index]
+                   else "The actual full video frame is preserved because Gemini could not confidently isolate a distinct streamer webcam.")
                 + f" Scene context: {moment['event']}"
             )
             prompt = (
