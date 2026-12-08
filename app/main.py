@@ -726,6 +726,57 @@ def _run_thumbnail_queue():
         _thumbnail_worker_lock.release()
 
 
+@app.get("/api/pipeline/history")
+def pipeline_history(q: str = "", db: Session = Depends(get_db),
+                     x_ais_owner_token: str | None = Header(default=None)):
+    """Read-only historical lookup across every Drive folder; never mutates pipeline records."""
+    owner(x_ais_owner_token)
+    query = q.strip()
+    if not query or len(query) < 3:
+        raise HTTPException(422, "Enter at least 3 characters of a video filename.")
+    assets = db.scalars(
+        select(DriveAsset).where(DriveAsset.filename.ilike(f"%{query}%"))
+        .order_by(DriveAsset.last_seen_at.desc()).limit(50)
+    ).all()
+    output = []
+    for asset in assets:
+        story = db.scalars(select(StoryAnalysis).where(
+            StoryAnalysis.drive_asset_id == asset.id
+        )).first()
+        review = db.scalars(select(ThumbnailReview).where(
+            ThumbnailReview.drive_asset_id == asset.id
+        )).first()
+        images = review.images_json or [] if review else []
+        review_dir = Path(settings.storage_dir) / "thumbnail_reviews" / review.id if review else None
+        image_checks = []
+        for item in images:
+            filename = Path(str(item.get("image_name") or "")).name
+            exists = bool(review_dir and filename and (review_dir / filename).is_file())
+            image_checks.append({
+                "index": item.get("index"), "label": item.get("label"),
+                "time": item.get("time"), "exists": exists,
+                "description": item.get("description", ""),
+                "design_prompt": item.get("design_prompt", ""),
+            })
+        output.append({
+            "asset_id": asset.id, "filename": asset.filename,
+            "folder_id": asset.source_folder_id, "drive_status": asset.status,
+            "drive_error": asset.error_message,
+            "story_id": story.id if story else None,
+            "story_status": story.status if story else "not_created",
+            "story_error": story.error_message if story else "",
+            "story_completed_at": story.completed_at.isoformat() if story and story.completed_at else None,
+            "thumbnail_review_id": review.id if review else None,
+            "thumbnail_status": review.status if review else "not_created",
+            "thumbnail_error": review.error_message if review else "",
+            "thumbnail_image_count": len(images),
+            "thumbnail_images": image_checks,
+            "final_image_available": bool(review and review.final_image_path and Path(review.final_image_path).is_file()),
+        })
+    return {"query": query, "matches": output, "count": len(output),
+            "scope": "all historical Drive folders", "read_only": True}
+
+
 @app.get("/api/thumbnail/status")
 def thumbnail_status(db: Session = Depends(get_db), x_ais_owner_token: str | None = Header(default=None)):
     owner(x_ais_owner_token)
