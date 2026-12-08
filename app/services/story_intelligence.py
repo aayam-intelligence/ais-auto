@@ -201,6 +201,14 @@ Return ONLY valid JSON with this structure:
  "curiosity_hook": "The strongest truthful curiosity angle",
  "recommended_title": "Best curiosity-driven, accurate title",
  "title_options": ["Alternative title 1","Alternative title 2","Alternative title 3"],
+ "streamer_webcam": {{
+   "visible": true,
+   "position": "lower-left / lower-right / upper-left / upper-right / other / not_visible",
+   "bbox_normalized": [0, 0, 0, 0],
+   "reference_time": "MM:SS",
+   "confidence": 0.0,
+   "notes": "Describe only the streamer facecam overlay size and exact placement relative to the full video frame. Coordinates are normalized 0-1000 as [left, top, width, height], origin top-left. If absent or uncertain, visible=false and bbox_normalized=null."
+ }},
  "thumbnail_concept": {{
    "main_scene":"Specific moment/subject from the video to feature",
    "composition":"Subject placement, crop, background and visual hierarchy",
