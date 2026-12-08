@@ -102,16 +102,19 @@ def _select_moments(analysis: dict) -> list[dict]:
     ]
 
 def _extract_four_frames(asset, moments: list[dict], output_dir: Path) -> list[Path]:
+    """Let FFmpeg read the authenticated, seekable Drive URL directly.
+
+    This avoids writing a source-video copy locally and avoids piping MP4 bytes into
+    a non-seekable stdin stream (which fails for MP4 files whose moov atom is at EOF).
+    """
     credentials = get_credentials()
     if not credentials:
         raise RuntimeError("Google Drive connection expired. Reconnect Google Drive in Settings.")
-    session = AuthorizedSession(credentials)
-    url = f"https://www.googleapis.com/drive/v3/files/{asset.drive_file_id}"
-    response = session.get(url, params={"alt": "media"}, stream=True, timeout=(30, 1800))
-    if response.status_code >= 400:
-        detail = response.text[:700]
-        response.close()
-        raise RuntimeError(f"Google Drive video stream failed ({response.status_code}): {detail}")
+    if not credentials.valid or not credentials.token:
+        from google.auth.transport.requests import Request
+        credentials.refresh(Request())
+    if not credentials.token:
+        raise RuntimeError("Google Drive could not provide a valid access token. Reconnect Drive in Settings.")
 
     paths = [output_dir / f"reference-{index + 1}.jpg" for index in range(4)]
     ffmpeg = imageio_ffmpeg.get_ffmpeg_exe()
@@ -124,32 +127,31 @@ def _extract_four_frames(asset, moments: list[dict], output_dir: Path) -> list[P
         )
         maps.extend(["-map", f"[vout{index}]", "-frames:v", "1", "-q:v", "3", "-y", str(paths[index])])
     filter_graph = "[0:v]split=4" + "".join(f"[v{i}]" for i in range(4)) + ";" + ";".join(branches)
-    command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-i", "pipe:0",
-               "-filter_complex", filter_graph, *maps]
-    process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-    stream_error = None
+    video_url = f"https://www.googleapis.com/drive/v3/files/{asset.drive_file_id}?alt=media"
+    auth_header = f"Authorization: Bearer {credentials.token}\\r\\n"
+    command = [
+        ffmpeg, "-hide_banner", "-loglevel", "error",
+        "-rw_timeout", "180000000",
+        "-headers", auth_header,
+        "-i", video_url,
+        "-filter_complex", filter_graph,
+        *maps,
+    ]
     try:
-        for chunk in response.iter_content(chunk_size=1024 * 1024):
-            if chunk:
-                process.stdin.write(chunk)
-        process.stdin.close()
-        stderr = process.stderr.read().decode("utf-8", "replace")[-3000:]
-        code = process.wait(timeout=1800)
-        if code != 0:
-            raise RuntimeError(f"Video frame extraction failed: {stderr or 'FFmpeg exited with an error'}")
-    except Exception as exc:
-        stream_error = exc
-        if process.poll() is None:
-            process.kill()
-        process.wait()
-    finally:
-        response.close()
-        if process.stdin and not process.stdin.closed:
-            process.stdin.close()
-        if process.stderr:
-            process.stderr.close()
-    if stream_error:
-        raise stream_error
+        result = subprocess.run(
+            command,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            timeout=1800,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("FFmpeg timed out while reading the Google Drive video stream. Retry the screenshot preparation.") from exc
+    if result.returncode != 0:
+        # Never include the command or authorization header in logs/errors.
+        detail = (result.stderr or b"").decode("utf-8", "replace")[-2500:]
+        raise RuntimeError(f"FFmpeg could not read/extract frames from the authenticated Google Drive stream (exit {result.returncode}): {detail or 'No FFmpeg diagnostic was returned.'}")
     missing = [str(path.name) for path in paths if not path.exists() or path.stat().st_size < 1000]
     if missing:
         raise RuntimeError("Could not extract all four video screenshots. Missing frames: " + ", ".join(missing))
