@@ -160,6 +160,32 @@ def _extract_four_frames(asset, moments: list[dict], output_dir: Path) -> list[P
     return paths
 
 
+def _fallback_streamer_inset(path: Path) -> dict | None:
+    """Detect the known lower-left purple-framed streamer facecam without a model call."""
+    try:
+        with Image.open(path) as source:
+            image = source.convert("RGB")
+            width, height = image.size
+            x0, x1 = 0, int(width * 0.30)
+            y0, y1 = int(height * 0.30), int(height * 0.75)
+            roi = image.crop((x0, y0, x1, y1))
+            pixels = roi.load()
+            step = max(1, min(roi.size) // 240)
+            purple = 0
+            for y in range(0, roi.size[1], step):
+                for x in range(0, roi.size[0], step):
+                    r, g, b = pixels[x, y]
+                    if r > 70 and b > 90 and b > g * 1.35 and r > g * 1.25 and abs(r - b) < 130:
+                        purple += 1
+            sample_area = max(1, (roi.size[0] // step) * (roi.size[1] // step))
+            if purple / sample_area < 0.008:
+                return None
+            return {"bbox": [0, 385, 245, 265], "confidence": 0.42, "method": "purple-facecam fallback"}
+    except Exception as exc:
+        logger.debug("Local facecam fallback skipped: %s", str(exc)[:180])
+        return None
+
+
 def _detect_webcam_boxes(paths: list[Path]) -> list[dict | None]:
     """Find the small streamer facecam overlay in each extracted gaming frame."""
     api_key = settings.gemini_api_key.strip()
@@ -206,7 +232,7 @@ def _detect_webcam_boxes(paths: list[Path]) -> list[dict | None]:
             bbox = row.get("bbox") if isinstance(row, dict) else None
             confidence = float(row.get("confidence") or 0) if isinstance(row, dict) else 0.0
             if not isinstance(bbox, list) or len(bbox) != 4 or confidence < 0.35:
-                result.append(None)
+                result.append(_fallback_streamer_inset(paths[index]))
                 continue
             x, y, w, h = [max(0, min(1000, int(float(v)))) for v in bbox]
             if w < 35 or h < 35 or x + w > 1000 or y + h > 1000 or w * h > 650000:
@@ -216,8 +242,8 @@ def _detect_webcam_boxes(paths: list[Path]) -> list[dict | None]:
         logger.info("Thumbnail facecam detections: %s", ["found" if item else "not confidently visible" for item in result])
         return result
     except Exception as exc:
-        logger.warning("Thumbnail facecam detection failed; preserving source frames: %s", str(exc)[:300])
-        return [None, None]
+        logger.warning("Thumbnail facecam model unavailable; trying local purple-overlay detection: %s", str(exc)[:300])
+        return [_fallback_streamer_inset(path) for path in paths[:2]]
 
 
 def _crop_webcam(path: Path, detection: dict | None) -> bool:
