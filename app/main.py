@@ -763,7 +763,7 @@ def thumbnail_results(db: Session = Depends(get_db), x_ais_owner_token: str | No
     rows = db.execute(
         select(StoryAnalysis, DriveAsset)
         .join(DriveAsset, StoryAnalysis.drive_asset_id == DriveAsset.id)
-        .where(StoryAnalysis.status == "completed")
+        .where(StoryAnalysis.status.in_({"completed", "running", "failed"}))
         .where(DriveAsset.source_folder_id == (source.folder_id if source else ""))
         .where(DriveAsset.status != "missing")
         .order_by(StoryAnalysis.completed_at.desc())
