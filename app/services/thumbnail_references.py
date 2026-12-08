@@ -128,7 +128,7 @@ def _extract_four_frames(asset, moments: list[dict], output_dir: Path) -> list[P
         maps.extend(["-map", f"[vout{index}]", "-frames:v", "1", "-q:v", "3", "-y", str(paths[index])])
     filter_graph = "[0:v]split=4" + "".join(f"[v{i}]" for i in range(4)) + ";" + ";".join(branches)
     video_url = f"https://www.googleapis.com/drive/v3/files/{asset.drive_file_id}?alt=media"
-    auth_header = f"Authorization: Bearer {credentials.token}\\r\\n"
+    auth_header = f"Authorization: Bearer {credentials.token}\r\n"
     command = [
         ffmpeg, "-hide_banner", "-loglevel", "error",
         "-rw_timeout", "180000000",
