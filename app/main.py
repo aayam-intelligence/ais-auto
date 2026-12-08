@@ -850,6 +850,25 @@ def thumbnail_reference_image(review_id: str, image_index: int, db: Session = De
     return FileResponse(path, media_type="image/jpeg", filename=f"{review_id}-reference-{image_index + 1}.jpg")
 
 
+@app.post("/api/thumbnail/{review_id}/rebuild")
+def rebuild_thumbnail_references(review_id: str, background_tasks: BackgroundTasks,
+                                 db: Session = Depends(get_db),
+                                 x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    review = db.get(ThumbnailReview, review_id)
+    if not review or review.status not in {"ready", "failed"}:
+        raise HTTPException(409, "Only a ready or failed, unapproved reference set can be rebuilt.")
+    if db.scalars(select(ThumbnailReview).where(ThumbnailReview.status == "running")).first():
+        raise HTTPException(409, "Another video's screenshots are being prepared. Try again when it finishes.")
+    review.status = "queued"
+    review.error_message = ""
+    review.completed_at = None
+    review.images_json = []
+    db.commit()
+    background_tasks.add_task(_run_thumbnail_queue)
+    return {"state": "queued", "message": "Rebuilding all four screenshots with improved streamer webcam crop detection."}
+
+
 @app.get("/api/thumbnail/{review_id}/download-all")
 def download_all_thumbnail_references(review_id: str, db: Session = Depends(get_db),
                                       x_ais_owner_token: str | None = Header(default=None)):
