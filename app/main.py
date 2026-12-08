@@ -5,12 +5,14 @@ import re
 import uuid
 import logging
 import threading
+import io
+import zipfile
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import FastAPI, Depends, HTTPException, Header, UploadFile, File, Request, BackgroundTasks
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
@@ -847,6 +849,29 @@ def thumbnail_reference_image(review_id: str, image_index: int, db: Session = De
         raise HTTPException(404, "Reference screenshot is missing from persistent storage.")
     return FileResponse(path, media_type="image/jpeg", filename=f"{review_id}-reference-{image_index + 1}.jpg")
 
+
+@app.get("/api/thumbnail/{review_id}/download-all")
+def download_all_thumbnail_references(review_id: str, db: Session = Depends(get_db),
+                                      x_ais_owner_token: str | None = Header(default=None)):
+    owner(x_ais_owner_token)
+    review = db.get(ThumbnailReview, review_id)
+    if not review or review.status not in {"ready", "approved"}:
+        raise HTTPException(404, "Four reference screenshots are not ready.")
+    images = review.images_json or []
+    if len(images) != 4:
+        raise HTTPException(409, "Exactly four reference screenshots are required for the ZIP download.")
+    memory_file = io.BytesIO()
+    folder = Path(settings.storage_dir) / "thumbnail_reviews" / review_id
+    with zipfile.ZipFile(memory_file, mode="w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for index, item in enumerate(sorted(images, key=lambda row: row.get("index", 0)), start=1):
+            filename = Path(item.get("image_name", "")).name
+            path = folder / filename
+            if not path.is_file():
+                raise HTTPException(404, f"Reference screenshot {index} is missing.")
+            archive.write(path, arcname=f"{index:02d}-{item.get('label','Reference').replace('/','-')}-{item.get('time','')}.jpg")
+    memory_file.seek(0)
+    return StreamingResponse(memory_file, media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="{review_id}-four-reference-screenshots.zip"'})
 
 @app.post("/api/thumbnail/{review_id}/final-image")
 def upload_final_thumbnail(review_id: str, file: UploadFile = File(...),
