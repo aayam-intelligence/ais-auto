@@ -895,7 +895,12 @@ def _recheck_story_then_thumbnail(review_id: str):
     _run_thumbnail_queue()
     # A Story queue request may have arrived while this recheck held the lock.
     # Its first background attempt can have exited on the busy lock, so drain it now.
-    if SessionLocal().query(StoryAnalysis).filter(StoryAnalysis.status == "queued").count():
+    queue_db = SessionLocal()
+    try:
+        has_queued_stories = queue_db.query(StoryAnalysis).filter(StoryAnalysis.status == "queued").count() > 0
+    finally:
+        queue_db.close()
+    if has_queued_stories:
         _run_story_queue()
 
 
