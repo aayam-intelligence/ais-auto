@@ -64,7 +64,7 @@ async function renderThumbnailResults(rows){
  host.innerHTML=rows.map(row=>{
   const state=row.status||'waiting';
   if(state==='waiting')return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>WAITING FOR PREPARATION</span></div><div class="thumbnail-review-status">Four reference screenshots will appear here.</div></article>';
-  if(state==='queued'||state==='running')return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(state.toUpperCase())+'</span></div><div class="thumbnail-empty">Preparing four reference screenshots…</div></article>';
+  if(state==='queued'||state==='running'||state==='rechecking')return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(state.toUpperCase())+'</span></div><div class="thumbnail-empty">Gemini is checking the full video for the webcam's exact position and size, then preparing four screenshots…</div></article>';
   if(state==='failed')return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>FAILED</span></div><p class="thumbnail-result-error">'+storyEsc(row.error||'Screenshot preparation failed.')+'</p></article>';
   const images=row.images||[];
   const cards=images.map(img=>{
