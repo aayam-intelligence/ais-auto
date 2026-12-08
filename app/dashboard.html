@@ -55,6 +55,19 @@ async function loadStoryWorkspace(){
  }catch(e){$('storyIntelState').textContent='STATUS UNAVAILABLE';$('storyIntelMessage').textContent=e.message;$('storyRunBtn').disabled=true}
 }
 
+async function searchPipelineHistory(){
+ const q=$('pipelineHistoryQuery').value.trim(),host=$('pipelineHistoryResults');
+ if(q.length<3){host.innerHTML='<div class="thumbnail-empty">Enter at least 3 filename characters.</div>';return}
+ host.innerHTML='<div class="thumbnail-empty">Searching all historical Drive folders…</div>';
+ try{
+  const data=await api('/api/pipeline/history?q='+encodeURIComponent(q),{headers:driveAuth()});
+  if(!data.matches.length){host.innerHTML='<div class="thumbnail-empty">No historical records matched “'+storyEsc(q)+'”.</div>';return}
+  host.innerHTML=data.matches.map(row=>{
+   const imgs=(row.thumbnail_images||[]).map(img=>'<div class="thumbnail-history-image"><b>'+storyEsc(img.label||('Image '+(img.index+1)))+'</b><span>'+storyEsc(img.time||'')+' · '+(img.exists?'FILE PRESENT':'FILE MISSING')+'</span></div>').join('');
+   return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>HISTORICAL RECORD</span></div><div class="thumbnail-review-status">Drive: '+storyEsc(row.drive_status)+' · Story: '+storyEsc(row.story_status)+' · Thumbnail: '+storyEsc(row.thumbnail_status)+'</div><div class="thumbnail-review-status">Story ID: '+storyEsc(row.story_id||'—')+'<br>Review ID: '+storyEsc(row.thumbnail_review_id||'—')+'<br>Saved references: '+row.thumbnail_image_count+' · Final image: '+(row.final_image_available?'Present':'Not present')+'</div><div class="thumbnail-reference-grid">'+imgs+'</div>'+(row.drive_error||row.story_error||row.thumbnail_error?'<p class="thumbnail-result-error">'+storyEsc([row.drive_error,row.story_error,row.thumbnail_error].filter(Boolean).join(' · '))+'</p>':'')+'</article>';
+  }).join('');
+ }catch(e){host.innerHTML='<div class="thumbnail-empty">'+storyEsc(e.message)+'</div>'}
+}
 let thumbnailPollTimer=null;
 const thumbnailPromptMap={};
 let activeThumbnailPreview=null;
@@ -771,7 +784,7 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(169,130,6
   <div class="thumbnail-studio-footer"><span id="thumbnailStudioMessage">Waiting for completed Story Intelligence analysis.</span><div class="thumbnail-studio-actions"><button class="btn secondary" type="button" onclick="loadThumbnailWorkspace()">Refresh</button><button class="btn" type="button" id="thumbnailRunBtn" onclick="startThumbnailPreparation()" disabled>Prepare 4 Screenshots</button></div></div>
   <div class="thumbnail-studio-footnote" id="thumbnailStudioSetup">No AI image generation · Drive video streamed directly to frame extractor · manual final thumbnail upload required</div>
  </div>
- <details class="thumbnail-studio-details" open><summary><b>Thumbnail Reference & Approval Desk</b><small id="thumbnailResultCount">0 videos</small></summary><div class="thumbnail-studio-results" id="thumbnailResults"><div class="thumbnail-empty">After Story Intelligence completes, prepare two streamer webcam screenshots and two best-moment screenshots here.</div></div></details>
+ <details class="thumbnail-studio-details" open><summary><b>Thumbnail Reference & Approval Desk</b><small id="thumbnailResultCount">0 videos</small></summary><div class="thumbnail-history-lookup"><b>Historical Pipeline Recovery</b><p>Search older videos across all Drive folders. This lookup is read-only and does not change or delete records.</p><div class="thumbnail-studio-actions"><input id="pipelineHistoryQuery" type="search" placeholder="Search filename, e.g. clip_10 (3).mp4" aria-label="Historical video filename"><button class="btn secondary" type="button" onclick="searchPipelineHistory()">Search History</button></div><div id="pipelineHistoryResults" class="thumbnail-studio-results"><div class="thumbnail-empty">Enter a filename to inspect old Drive, Story and Thumbnail records.</div></div></div><div class="thumbnail-studio-results" id="thumbnailResults"><div class="thumbnail-empty">After Story Intelligence completes, prepare two streamer webcam screenshots and two best-moment screenshots here.</div></div></details>
 </section>
 <div hidden aria-hidden="true">
 <h1 id="heading">Autopilot</h1><span id="mode">DRY RUN MODE</span><span id="autoMode">DRY RUN</span><span id="autoSafety"></span>
