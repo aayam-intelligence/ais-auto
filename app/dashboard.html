@@ -75,7 +75,7 @@ async function renderThumbnailResults(rows){
   const approval=row.status==='approved'
    ?'<div class="thumbnail-review-status" style="color:var(--good)">✓ Approved · Ready for the future Publishing Department. Nothing has been published.</div>'+finalPreview
    :'<div class="thumbnail-final-upload"><label for="finalThumbnailUpload-'+storyEsc(row.id)+'">Upload your finished thumbnail from your external design tool</label><input type="file" id="finalThumbnailUpload-'+storyEsc(row.id)+'" accept="image/png,image/jpeg,image/webp"><div class="thumbnail-final-actions"><button class="btn secondary" type="button" onclick="uploadFinalThumbnail(\''+storyEsc(row.id)+'\')">Upload Final Thumbnail</button><button class="btn" type="button" onclick="approveThumbnailReview(\''+storyEsc(row.id)+'\')" '+(row.has_final_image?'':'disabled')+'>Approve & Send to Publishing</button></div><div class="thumbnail-review-status" id="thumbnailUploadStatus-'+storyEsc(row.id)+'">'+(row.has_final_image?'Final thumbnail uploaded. Review it, then approve.':'Approval unlocks after you upload your final thumbnail.')+'</div>'+finalPreview+'</div>';
-  return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(state.toUpperCase())+'</span></div><div class="thumbnail-review-status">4 reference images · tap any image for full preview</div><div class="thumbnail-reference-grid">'+cards+'</div><div class="thumbnail-bulk-download"><button class="btn secondary" type="button" onclick="downloadAllThumbnailReferences(\''+storyEsc(row.id)+'\')">↓ Download All 4 Images</button></div>'+approval+'</article>';
+  return '<article class="thumbnail-review-card"><div class="thumbnail-result-head"><b>'+storyEsc(row.filename)+'</b><span>'+storyEsc(state.toUpperCase())+'</span></div><div class="thumbnail-review-status">4 reference images · tap any image for full preview</div><div class="thumbnail-reference-grid">'+cards+'</div><div class="thumbnail-bulk-download"><button class="btn secondary" type="button" onclick="downloadAllThumbnailReferences(\''+storyEsc(row.id)+'\')">↓ Download All 4 Images</button><button class="btn secondary" type="button" onclick="rebuildThumbnailReferences(\''+storyEsc(row.id)+'\')">Re-crop Webcam & Refresh</button></div>'+approval+'</article>';
  }).join('');
  const headers=driveAuth();
  for(const img of host.querySelectorAll('img[data-reference-id]')){
@@ -106,6 +106,11 @@ function closeThumbnailPreview(){
 async function copyActiveThumbnailText(field){
  if(!activeThumbnailPreview)return;
  await copyThumbnailText(activeThumbnailPreview,field);
+}
+async function rebuildThumbnailReferences(reviewId){
+ if(!confirm('Re-extract all four screenshots and retry streamer webcam facecam cropping?'))return;
+ try{const response=await fetch('/api/thumbnail/'+encodeURIComponent(reviewId)+'/rebuild',{method:'POST',headers:driveAuth()});const data=await response.json();if(!response.ok)throw new Error(data.detail||'Rebuild failed');$('thumbnailStudioMessage').textContent=data.message||'Screenshot rebuild queued.';await loadThumbnailWorkspace()}
+ catch(e){alert(e.message)}
 }
 async function downloadAllThumbnailReferences(reviewId){
  try{const response=await fetch('/api/thumbnail/'+encodeURIComponent(reviewId)+'/download-all',{headers:driveAuth()});if(!response.ok){let message='ZIP download failed.';try{const data=await response.json();message=data.detail||message}catch(_){}throw new Error(message)}const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='thumbnail-reference-images.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
